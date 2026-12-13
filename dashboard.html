@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIN Enterprises — SSI Plant Manager</title>
+    <meta name="description" content="PIN Enterprises Small-Scale Industry Plant OS — Production, Raw Materials, Labour & Khata, Sales & Billing Dashboard.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+    <!-- Sticky Header Shell -->
+    <div class="sticky-header-shell">
+        <!-- Top Plant OS Header -->
+        <header class="plant-topbar">
+            <div class="topbar-inner">
+                <div class="brand-group">
+                    <a href="index.html" class="brand-logo-wrap" title="Back to PIN Enterprises Website">
+                        <img src="assets/logo.jpg?v=2" alt="PIN Enterprises" class="brand-logo">
+                    </a>
+                    <div class="brand-text">
+                        <h1>PIN Enterprises — SSI Plant Manager</h1>
+                        <p>Small-Scale Industry Plant OS &bull; Uthangarai, Krishnagiri, TN &bull; S. Vijayakumar &amp; S. Vignesh</p>
+                    </div>
+                </div>
+                <div class="topbar-meta">
+                    <div class="meta-pill date-pill">
+                        <i class="far fa-calendar-alt"></i>
+                        <span id="headerDateDisplay">Loading live time...</span>
+                    </div>
+                    <div class="meta-pill user-pill">
+                        <i class="far fa-user"></i>
+                        <span>Vignesh Sekar (Proprietor)</span>
+                    </div>
+                    <div class="meta-pill status-pill" id="cloudStatusPill">
+                        <span class="pulse-dot"></span>
+                        <span id="liveSyncStatus">Live Real-Time</span>
+                    </div>
+                    <button type="button" class="topbar-btn" data-jump="settings" title="Plant Settings">
+                        <i class="fas fa-cog"></i>
+                        <span class="hide-sm">Settings</span>
+                    </button>
+                    <button type="button" class="topbar-btn" id="resetAllDataBtn" title="Clear all stored plant data">
+                        <i class="fas fa-trash-alt"></i>
+                        <span class="hide-sm">Clear Data</span>
+                    </button>
+                    <a href="index.html" class="topbar-btn website-link-btn" title="Return to Public Website">
+                        <i class="fas fa-arrow-left"></i>
+                        <span class="hide-sm">Website</span>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Desktop Sub-Navigation Tabs -->
+        <nav class="plant-tabs-nav" aria-label="Dashboard Sections">
+            <div class="tabs-inner">
+                <button type="button" class="tab-btn active" data-tab="overview">
+                    <i class="fas fa-th-large"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="production">
+                    <i class="fas fa-industry"></i>
+                    <span>Production &amp; Yard</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="materials">
+                    <i class="fas fa-cubes"></i>
+                    <span>Raw Materials</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="labour">
+                    <i class="fas fa-users"></i>
+                    <span>Labour &amp; Khata</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="sales">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <span>Billing &amp; Sales</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="settings">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Main Dashboard Content -->
+    <main class="plant-main">
+        <!-- ================= TAB 1: OVERVIEW / HOME ================= -->
+        <section id="tab-overview" class="tab-panel active">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Plant Overview</h2>
+                    <p class="panel-subtitle">Real-time production, ready yard stock, dispatches &amp; receivables</p>
+                </div>
+                <div class="quick-actions-row">
+                    <button type="button" class="qa-btn qa-orange" data-jump="production">
+                        <i class="fas fa-plus"></i> Log Production
+                    </button>
+                    <button type="button" class="qa-btn qa-slate" data-jump="sales">
+                        <i class="fas fa-truck"></i> New Dispatch / Bill
+                    </button>
+                    <button type="button" class="qa-btn qa-teal" data-jump="materials" data-action="open-inward">
+                        <i class="fas fa-boxes"></i> Add Raw Material
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 KPI Cards (from Image 2) -->
+            <div class="kpi-grid-4">
+                <div class="kpi-card">
+                    <span class="kpi-label">TODAY'S OUTPUT</span>
+                    <div class="kpi-value" id="kpiTodayOutput">0 pcs</div>
+                    <span class="kpi-badge badge-neutral"><i class="fas fa-chart-line"></i> <span id="kpiOutputTrend">No production logged today</span></span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">TOTAL YARD STOCK</span>
+                    <div class="kpi-value" id="kpiTotalStock">0 pcs</div>
+                    <span class="kpi-badge badge-blue"><i class="far fa-clock"></i> Ready for dispatch</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">TODAY'S DISPATCH</span>
+                    <div class="kpi-value" id="kpiTodayDispatch">0 Loads (0 pcs)</div>
+                    <span class="kpi-badge badge-green"><i class="fas fa-truck"></i> <span id="kpiDispatchSub">0 trucks dispatched</span></span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">PENDING DUES</span>
+                    <div class="kpi-value" id="kpiPendingDues">₹0</div>
+                    <span class="kpi-badge badge-amber"><i class="far fa-file-alt"></i> <span id="kpiPendingBillsCount">0 pending bills</span></span>
+                </div>
+            </div>
+
+            <!-- Ready-to-Sell Yard Stock & Pricing (from Image 2) -->
+            <div class="card section-card">
+                <div class="card-header-between">
+                    <div>
+                        <h3>Ready-to-Sell Yard Stock &amp; Pricing</h3>
+                        <p class="muted-note">Update selling prices per piece — syncs automatically with Billing &amp; Sales</p>
+                    </div>
+                    <span class="pill-note">Prices Entered Manually</span>
+                </div>
+                <div class="pricing-grid" id="overviewStockPricingGrid">
+                    <!-- Rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Quick Plant Snapshot Row -->
+            <div class="overview-split-grid">
+                <div class="card">
+                    <div class="card-header-between">
+                        <h3>Raw Material Levels</h3>
+                        <button type="button" class="text-link-btn" data-jump="materials">View All &rarr;</button>
+                    </div>
+                    <div class="mini-materials-list" id="overviewMaterialsList">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header-between">
+                        <h3>Today's Labour &amp; Khata Snapshot</h3>
+                        <button type="button" class="text-link-btn" data-jump="labour">Manage Labour &rarr;</button>
+                    </div>
+                    <div class="mini-labour-summary" id="overviewLabourSummary">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 2: PRODUCTION & YARD (IMAGE 1) ================= -->
+        <section id="tab-production" class="tab-panel">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Production &amp; Yard</h2>
+                    <p class="panel-subtitle">Log daily brick &amp; block output, track piece-rate wages, and monitor yard stock</p>
+                </div>
+            </div>
+
+            <div class="production-layout">
+                <!-- Left Form Card -->
+                <div class="card form-card">
+                    <h3>Record Daily Production</h3>
+                    <form id="productionForm" class="plant-form">
+                        <div class="form-group">
+                            <label for="prodDate">Production Date</label>
+                            <input type="date" id="prodDate" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="prodSku">Which Brick / Block Produced Today?</label>
+                            <select id="prodSku" required>
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Shift</label>
+                            <div class="radio-pill-group">
+                                <label class="radio-pill active">
+                                    <input type="radio" name="prodShift" value="Day Shift" checked>
+                                    <span><i class="fas fa-sun"></i> Day Shift (8 AM - 5 PM)</span>
+                                </label>
+                                <label class="radio-pill">
+                                    <input type="radio" name="prodShift" value="Night Shift">
+                                    <span><i class="far fa-moon"></i> Night Shift</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="prodQty">Bricks Produced (pcs)</label>
+                            <input type="number" id="prodQty" min="1" step="1" placeholder="e.g. 1500" required>
+                            <div class="live-calc-hint" id="prodWageHint">Estimated Wage Pool: ₹0</div>
+                        </div>
+                        <button type="submit" class="btn-terracotta full-width">
+                            <i class="fas fa-plus-circle"></i> Save Production &amp; Update Stock
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Stock Cards + Recent Production Table -->
+                <div class="production-right">
+                    <div class="sku-stock-row" id="productionSkuCards">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <div class="card table-card">
+                        <div class="card-header-between">
+                            <h3>Recent Production Entries</h3>
+                            <span class="muted-note" id="prodEntryCount">0 entries</span>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="plant-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Product</th>
+                                        <th>Shift</th>
+                                        <th>Bricks Produced</th>
+                                        <th>Estimated Wages</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="productionEntriesBody">
+                                    <!-- Rendered by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: RAW MATERIALS (IMAGE 4) ================= -->
+        <section id="tab-materials" class="tab-panel">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Raw Materials &amp; Inward Stock</h2>
+                    <p class="panel-subtitle">Track cement, fly ash, stone dust &amp; chemical hardener inventory</p>
+                </div>
+                <button type="button" class="btn-dark-slate" id="openInwardModalBtn">
+                    <i class="fas fa-plus"></i> Record Purchase / Load Unloaded
+                </button>
+            </div>
+
+            <!-- 4 Material Inventory Cards -->
+            <div class="materials-grid-4" id="materialInventoryCards">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Bottom Split: Usage Form + Usage Log -->
+            <div class="split-2col">
+                <div class="card form-card">
+                    <h3>Enter How Much Cement / Raw Material Used Today</h3>
+                    <form id="materialUsageForm" class="plant-form">
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="usageMaterial">Material</label>
+                                <select id="usageMaterial" required>
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="usageQty">Quantity Used</label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="usageQty" min="0.1" step="0.1" placeholder="e.g. 24" required>
+                                    <span class="unit-box" id="usageUnitLabel">Bags</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="usageDate">Date Picker</label>
+                                <input type="date" id="usageDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="usagePurpose">Shift / Purpose</label>
+                                <select id="usagePurpose" required>
+                                    <option value="Day Shift Production">Day Shift - Production</option>
+                                    <option value="Night Shift Production">Night Shift - Production</option>
+                                    <option value="Evening Batch">Evening Batch</option>
+                                    <option value="Full Production Run">Full Production Run</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-dark-slate full-width">
+                            Record Material Used
+                        </button>
+                    </form>
+                </div>
+
+                <div class="card table-card">
+                    <div class="card-header-between">
+                        <h3>Today's Material Usage Log</h3>
+                        <span class="muted-note" id="usageLogCount">0 entries</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Material</th>
+                                    <th>Quantity Used</th>
+                                    <th>Logged By</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody id="materialUsageLogBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 4: LABOUR & KHATA (IMAGE 5) ================= -->
+        <section id="tab-labour" class="tab-panel">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Labour, Attendance &amp; Weekly Khata</h2>
+                    <p class="panel-subtitle">Mark daily attendance, split piece-rate production wages, and manage cash advances</p>
+                </div>
+            </div>
+
+            <!-- Summary Control Bar -->
+            <div class="card labour-bar-card">
+                <div class="labour-bar-top">
+                    <div class="labour-date-controls">
+                        <strong>Daily Attendance &amp; Weekly Wages</strong>
+                        <input type="date" id="labourDatePicker" class="compact-date">
+                        <span class="today-badge" id="labourTodayBadge">Today</span>
+                    </div>
+                    <div class="labour-actions">
+                        <button type="button" class="btn-terracotta" id="openAddWorkerBtn">
+                            <i class="fas fa-user-plus"></i> Add Worker
+                        </button>
+                        <button type="button" class="btn-outline" id="settleWeekBtn">
+                            <i class="fas fa-redo"></i> Settle Week / Reset Advances
+                        </button>
+                    </div>
+                </div>
+                <div class="labour-pills-row">
+                    <div class="stat-pill">Total Workers: <strong id="lblTotalWorkers">0</strong></div>
+                    <div class="stat-pill">Present Today: <strong id="lblPresentToday">0</strong></div>
+                    <div class="stat-pill">Today's Wage Pool: <strong id="lblWagePool">₹0</strong></div>
+                    <div class="stat-pill">Pending Advances: <strong id="lblPendingAdvances">₹0</strong></div>
+                </div>
+            </div>
+
+            <!-- Split Tables -->
+            <div class="labour-split-grid">
+                <div class="card table-card">
+                    <h3>Daily Attendance &amp; Today's Production Wage Split</h3>
+                    <p class="muted-note mb-sm">Click Present/Absent to toggle attendance with automatic equal split of piece-rate production wages.</p>
+                    <div class="wage-split-banner" id="wageSplitBanner">
+                        <i class="fas fa-info-circle"></i>
+                        <span id="wageSplitBannerText">No piece-rate production logged for this date yet.</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Worker Name</th>
+                                    <th>Attendance</th>
+                                    <th>Wage Type</th>
+                                    <th>Today's Wage</th>
+                                    <th>Advance Paid</th>
+                                    <th>Net Payable</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="labourAttendanceBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card table-card">
+                    <h3>Workers Weekly Wages Summary</h3>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Worker Name</th>
+                                    <th>Days Present</th>
+                                    <th>Weekly Gross</th>
+                                    <th>Advance Deducted</th>
+                                    <th>Net Payout Due</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weeklyWagesBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                            <tfoot id="weeklyWagesFoot">
+                                <!-- Rendered by JS -->
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 5: SALES & BILLING (IMAGE 3) ================= -->
+        <section id="tab-sales" class="tab-panel">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Sales Dispatches &amp; Billing Ledger</h2>
+                    <p class="panel-subtitle">Create truck dispatches, generate Cash Memos or 18% GST Invoices, and track receivables</p>
+                </div>
+                <button type="button" class="btn-terracotta" id="focusInvoiceFormBtn">
+                    <i class="fas fa-plus"></i> Create Dispatch / Bill
+                </button>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="kpi-grid-4">
+                <div class="kpi-card horizontal-kpi">
+                    <div class="kpi-icon-box icon-orange"><i class="fas fa-truck"></i></div>
+                    <div>
+                        <span class="kpi-label">Today's Dispatches</span>
+                        <div class="kpi-value" id="salesKpiDispatches">0 Trucks</div>
+                    </div>
+                </div>
+                <div class="kpi-card horizontal-kpi">
+                    <div class="kpi-icon-box icon-warm"><i class="fas fa-wallet"></i></div>
+                    <div>
+                        <span class="kpi-label">Total Sales</span>
+                        <div class="kpi-value" id="salesKpiTotal">₹0</div>
+                    </div>
+                </div>
+                <div class="kpi-card horizontal-kpi">
+                    <div class="kpi-icon-box icon-amber"><i class="fas fa-coins"></i></div>
+                    <div>
+                        <span class="kpi-label">Pending Receivables</span>
+                        <div class="kpi-value" id="salesKpiReceivables">₹0</div>
+                    </div>
+                </div>
+                <div class="kpi-card horizontal-kpi">
+                    <div class="kpi-icon-box icon-red"><i class="fas fa-file-invoice"></i></div>
+                    <div>
+                        <span class="kpi-label">GST Collected</span>
+                        <div class="kpi-value" id="salesKpiGst">₹0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Split: New Dispatch / Invoice Form + Billing Ledger -->
+            <div class="sales-split-grid">
+                <div class="card form-card">
+                    <h3>New Dispatch / Invoice Form</h3>
+                    <form id="invoiceForm" class="plant-form">
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label for="invCustomer">Customer Name</label>
+                                <input type="text" id="invCustomer" placeholder="e.g. K. Ramasamy" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="invPhone">Phone Number</label>
+                                <input type="tel" id="invPhone" placeholder="e.g. 9876543210" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="invVehicle">Vehicle Number</label>
+                            <input type="text" id="invVehicle" placeholder="e.g. TN 24 AD 4812" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Billing Type</label>
+                            <div class="gst-toggle-row">
+                                <span id="lblMemoMode" class="toggle-text active">0% Cash Memo / Estimate</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="invGstToggle">
+                                    <span class="slider round"></span>
+                                </label>
+                                <span id="lblGstMode" class="toggle-text">18% GST Invoice</span>
+                            </div>
+                        </div>
+
+                        <div class="line-items-section">
+                            <div class="line-items-header">
+                                <span>Product Line Items</span>
+                                <button type="button" class="btn-small-outline" id="addLineItemBtn">+ Add Item</button>
+                            </div>
+                            <div class="line-items-labels">
+                                <span>Select Brick/Block SKU</span>
+                                <span>Qty (pcs)</span>
+                                <span>Price (₹/pc)</span>
+                                <span></span>
+                            </div>
+                            <div id="invoiceLineItemsContainer">
+                                <!-- Rendered by JS -->
+                            </div>
+                        </div>
+
+                        <div class="invoice-totals-box">
+                            <div class="tot-row">
+                                <span>Subtotal / Tax:</span>
+                                <strong id="invSubtotalTax">₹0 (Tax: ₹0)</strong>
+                            </div>
+                            <div class="tot-row grand">
+                                <span>Total Amount:</span>
+                                <strong id="invTotalAmount">₹0</strong>
+                            </div>
+                            <div class="tot-row input-row">
+                                <label for="invAdvancePaid">Advance Paid (₹):</label>
+                                <input type="number" id="invAdvancePaid" min="0" step="1" value="0">
+                            </div>
+                            <div class="tot-row due">
+                                <span>Balance Due:</span>
+                                <strong id="invBalanceDue">₹0</strong>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-terracotta full-width">
+                            Save Dispatch &amp; Generate Invoice
+                        </button>
+                    </form>
+                </div>
+
+                <div class="card table-card">
+                    <div class="card-header-between">
+                        <h3>Customer Dispatch &amp; Billing Ledger</h3>
+                    </div>
+                    <div class="ledger-toolbar">
+                        <div class="filter-pills" id="ledgerFilterTabs">
+                            <button type="button" class="filter-pill active" data-filter="All">All</button>
+                            <button type="button" class="filter-pill" data-filter="Paid">Paid</button>
+                            <button type="button" class="filter-pill" data-filter="Pending">Pending</button>
+                            <button type="button" class="filter-pill" data-filter="Partially Paid">Partial</button>
+                        </div>
+                        <div class="search-input-wrap">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="ledgerSearchInput" placeholder="Search customer, bill, vehicle...">
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Bill No / Customer</th>
+                                    <th>Vehicle No</th>
+                                    <th>Items</th>
+                                    <th>Total Value</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="billingLedgerBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 6: SETTINGS ================= -->
+        <section id="tab-settings" class="tab-panel">
+            <div class="panel-header-row">
+                <div>
+                    <h2>Plant Settings &amp; Data Management</h2>
+                    <p class="panel-subtitle">Configure SKU piece-rate wages, selling rates, and backup local plant data</p>
+                </div>
+            </div>
+
+            <div class="split-2col">
+                <div class="card">
+                    <h3>Plant Profile</h3>
+                    <div class="settings-kv-list">
+                        <div><span>Plant Name</span><strong>PIN Enterprises — SSI Plant Manager</strong></div>
+                        <div><span>Location</span><strong>Uthangarai, Krishnagiri, Tamil Nadu</strong></div>
+                        <div><span>Proprietors</span><strong>S. Vijayakumar &amp; S. Vignesh</strong></div>
+                        <div><span>Default GST Rate</span><strong>18% (CGST 9% + SGST 9%)</strong></div>
+                        <div><span>Storage Mode</span><strong>Real-Time LocalStorage + Multi-Tab Live Sync</strong></div>
+                    </div>
+                    <div class="settings-actions">
+                        <button type="button" class="btn-dark-slate" id="exportDataBtn">
+                            <i class="fas fa-download"></i> Export Plant Data (JSON)
+                        </button>
+                        <label class="btn-outline" style="cursor:pointer;">
+                            <i class="fas fa-upload"></i> Import Data (JSON)
+                            <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;">
+                        </label>
+                        <button type="button" class="btn-outline-danger" id="settingsResetBtn">
+                            <i class="fas fa-trash-alt"></i> Clear All Plant Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>SKU Opening / Yard Stock, Wages &amp; Prices</h3>
+                    <p class="muted-note mb-sm">Edit current yard stock, piece-rate wages, or selling prices. Syncs in real time across the dashboard.</p>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Product SKU</th>
+                                    <th>Yard Stock (pcs)</th>
+                                    <th>Wage (₹/pc)</th>
+                                    <th>Sale Price (₹/pc)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="settingsSkuBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar (inspired by Image 2) -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button type="button" class="m-nav-btn active" data-tab="overview">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </button>
+        <button type="button" class="m-nav-btn" data-tab="production">
+            <i class="fas fa-industry"></i>
+            <span>Production</span>
+        </button>
+        <button type="button" class="m-nav-btn" data-tab="materials">
+            <i class="fas fa-cubes"></i>
+            <span>Materials</span>
+        </button>
+        <button type="button" class="m-nav-btn" data-tab="labour">
+            <i class="fas fa-users"></i>
+            <span>Labour</span>
+        </button>
+        <button type="button" class="m-nav-btn" data-tab="sales">
+            <i class="fas fa-shopping-cart"></i>
+            <span>Sales</span>
+        </button>
+    </nav>
+
+    <!-- ================= MODALS ================= -->
+    <!-- Inward Material Modal -->
+    <div id="inwardModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Record Purchase / Load Unloaded</h3>
+                <button type="button" class="modal-close-btn" data-close="inwardModal">&times;</button>
+            </div>
+            <form id="inwardMaterialForm" class="plant-form">
+                <div class="form-group">
+                    <label for="inwardMaterialSelect">Material</label>
+                    <select id="inwardMaterialSelect" required></select>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="inwardQty">Quantity Received</label>
+                        <input type="number" id="inwardQty" min="0.1" step="0.1" placeholder="e.g. 100" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="inwardDate">Unload Date</label>
+                        <input type="date" id="inwardDate" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="inwardModal">Cancel</button>
+                    <button type="submit" class="btn-dark-slate">Add to Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Worker Modal -->
+    <div id="addWorkerModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add New Worker</h3>
+                <button type="button" class="modal-close-btn" data-close="addWorkerModal">&times;</button>
+            </div>
+            <form id="addWorkerForm" class="plant-form">
+                <div class="form-group">
+                    <label for="newWorkerName">Worker Name</label>
+                    <input type="text" id="newWorkerName" placeholder="e.g. M. Karthik" required>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="newWorkerType">Wage Type</label>
+                        <select id="newWorkerType">
+                            <option value="piece">Piece-Rate Split</option>
+                            <option value="daily">Daily Wage</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="newWorkerDailyRateGroup" style="display: none;">
+                        <label for="newWorkerDailyRate">Daily Rate (₹)</label>
+                        <input type="number" id="newWorkerDailyRate" min="100" value="650">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="addWorkerModal">Cancel</button>
+                    <button type="submit" class="btn-terracotta">Save Worker</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Record Advance Modal -->
+    <div id="advanceModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Record Cash Advance</h3>
+                <button type="button" class="modal-close-btn" data-close="advanceModal">&times;</button>
+            </div>
+            <form id="advanceForm" class="plant-form">
+                <input type="hidden" id="advWorkerId">
+                <p class="muted-note">Recording cash advance for <strong id="advWorkerNameLabel"></strong></p>
+                <div class="form-group">
+                    <label for="advAmount">Cash Advance Amount (₹)</label>
+                    <input type="number" id="advAmount" min="10" step="10" placeholder="e.g. 200" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="advanceModal">Cancel</button>
+                    <button type="submit" class="btn-terracotta">Record Advance</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Printable Invoice Modal -->
+    <div id="printInvoiceModal" class="modal-backdrop">
+        <div class="modal-card modal-lg">
+            <div class="modal-header no-print">
+                <h3>Invoice Preview</h3>
+                <button type="button" class="modal-close-btn" data-close="printInvoiceModal">&times;</button>
+            </div>
+            <div id="printableInvoiceArea" class="invoice-print-sheet">
+                <!-- Populated by JS -->
+            </div>
+            <div class="modal-footer no-print">
+                <button type="button" class="btn-outline" data-close="printInvoiceModal">Close</button>
+                <button type="button" class="btn-terracotta" onclick="window.print()">
+                    <i class="fas fa-print"></i> Print / Save PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
+
+    <script src="dashboard.js"></script>
+</body>
+</html>
