@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PIN Enterprises — SSI Plant Manager</title>
     <meta name="description" content="PIN Enterprises Small-Scale Industry Plant OS — Production, Raw Materials, Labour & Khata, Sales & Billing Dashboard.">
+    <meta name="theme-color" content="#103642">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -22,8 +26,8 @@
                         <img src="assets/logo.jpg?v=2" alt="PIN Enterprises" class="brand-logo">
                     </a>
                     <div class="brand-text">
-                        <h1>PIN Enterprises — SSI Plant Manager</h1>
-                        <p>Small-Scale Industry Plant OS &bull; Uthangarai, Krishnagiri, TN &bull; S. Vijayakumar &amp; S. Vignesh</p>
+                        <h1 id="topbarBrandTitle">PIN Enterprises — SSI Plant Manager</h1>
+                        <p id="topbarBrandSubtitle">Small-Scale Industry Plant OS &bull; Uthangarai, Krishnagiri, TN &bull; S. Vijayakumar &amp; S. Vignesh</p>
                     </div>
                 </div>
                 <div class="topbar-meta">
@@ -39,15 +43,23 @@
                         <span class="pulse-dot"></span>
                         <span id="liveSyncStatus">Live Real-Time</span>
                     </div>
-                    <button type="button" class="topbar-btn" data-jump="settings" title="Plant Settings">
+                    <button type="button" class="topbar-btn billing-kiosk-btn" id="toggleBillingModeBtn" title="Switch to Counter Tablet Billing Mode">
+                        <i class="fas fa-tablet-alt"></i>
+                        <span class="hide-sm">Tablet Billing</span>
+                    </button>
+                    <button type="button" class="topbar-btn exit-kiosk-btn" id="exitBillingModeBtn" title="Return to Full Plant Dashboard" style="display:none;">
+                        <i class="fas fa-th-large"></i>
+                        <span>Full Dashboard</span>
+                    </button>
+                    <button type="button" class="topbar-btn admin-only-btn" data-jump="settings" title="Plant Settings">
                         <i class="fas fa-cog"></i>
                         <span class="hide-sm">Settings</span>
                     </button>
-                    <button type="button" class="topbar-btn" id="resetAllDataBtn" title="Clear all stored plant data">
+                    <button type="button" class="topbar-btn admin-only-btn" id="resetAllDataBtn" title="Clear all stored plant data">
                         <i class="fas fa-trash-alt"></i>
                         <span class="hide-sm">Clear Data</span>
                     </button>
-                    <a href="index.html" class="topbar-btn website-link-btn" title="Return to Public Website">
+                    <a href="index.html" class="topbar-btn website-link-btn admin-only-btn" title="Return to Public Website">
                         <i class="fas fa-arrow-left"></i>
                         <span class="hide-sm">Website</span>
                     </a>
@@ -238,6 +250,7 @@
                                         <th>Bricks Produced</th>
                                         <th>Estimated Wages</th>
                                         <th>Status</th>
+                                        <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="productionEntriesBody">
@@ -331,6 +344,33 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Inward Material Purchases Log (with Price Column) -->
+            <div class="card section-card">
+                <div class="card-header-between">
+                    <div>
+                        <h3>Inward Purchase &amp; Load History</h3>
+                        <p class="muted-note">Tracks received raw material loads and purchase cost</p>
+                    </div>
+                    <span class="stat-pill">Total Purchases: <strong id="inwardTotalSpend">₹0</strong></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="plant-table">
+                        <thead>
+                            <tr>
+                                <th>Unload Date</th>
+                                <th>Material</th>
+                                <th>Quantity Received</th>
+                                <th>Price (₹)</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materialPurchasesBody">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <!-- ================= TAB 4: LABOUR & KHATA (IMAGE 5) ================= -->
@@ -355,7 +395,10 @@
                             <i class="fas fa-user-plus"></i> Add Worker
                         </button>
                         <button type="button" class="btn-outline" id="settleWeekBtn">
-                            <i class="fas fa-redo"></i> Settle Week / Reset Advances
+                            <i class="fas fa-check-double"></i> Settle Week
+                        </button>
+                        <button type="button" class="btn-outline-danger" id="resetAdvancesBtn">
+                            <i class="fas fa-redo"></i> Reset Advances
                         </button>
                     </div>
                 </div>
@@ -420,6 +463,82 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Monthly Wages Tally (Production + Loading & Unloading) -->
+            <div class="card section-card" id="monthlyWagesCard">
+                <div class="card-header-between">
+                    <div>
+                        <h3>Monthly Wages Tally (Production + Loading &amp; Unloading)</h3>
+                        <p class="muted-note">Month-end summary combining plant production/labour wages and dispatch loading &amp; unloading wages</p>
+                    </div>
+                    <div class="expense-summary-pills">
+                        <span class="stat-pill"><span id="monthlyThisLabel">This Month</span>: <strong id="monthlyThisTotal">₹0</strong></span>
+                        <span class="stat-pill"><span id="monthlyPrevLabel">Last Month</span>: <strong id="monthlyPrevTotal">₹0</strong></span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="plant-table">
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th>Plant / Labour Wages</th>
+                                <th>Loading &amp; Unloading</th>
+                                <th>Total Monthly Wages</th>
+                                <th>Activity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlyWagesBody">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                        <tfoot id="monthlyWagesFoot">
+                            <!-- Rendered by JS -->
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Petty Cash & Plant Expenses Log -->
+            <div class="card section-card" id="pettyCashCard">
+                <div class="card-header-between">
+                    <div>
+                        <h3>Petty Cash &amp; Plant Expenses Log</h3>
+                        <p class="muted-note">Diesel, TNEB Electricity, Machine Maintenance, Tea &amp; Snacks</p>
+                    </div>
+                    <button type="button" class="btn-dark-slate" id="openAddExpenseBtn">
+                        <i class="fas fa-plus" style="color: var(--terracotta);"></i> Add Expense
+                    </button>
+                </div>
+                <div class="ledger-toolbar">
+                    <div class="filter-pills" id="expenseCategoryTabs">
+                        <button type="button" class="filter-pill active" data-exp-cat="All">All</button>
+                        <button type="button" class="filter-pill" data-exp-cat="Diesel / Fuel">Diesel / Fuel</button>
+                        <button type="button" class="filter-pill" data-exp-cat="Electricity Bill">Electricity Bill</button>
+                        <button type="button" class="filter-pill" data-exp-cat="Machine Repair">Machine Repair</button>
+                        <button type="button" class="filter-pill" data-exp-cat="Tea & Snacks">Tea &amp; Snacks</button>
+                        <button type="button" class="filter-pill" data-exp-cat="Transport / Other">Transport / Other</button>
+                    </div>
+                    <div class="expense-summary-pills">
+                        <span class="stat-pill">Today: <strong id="expenseTodayTotal">₹0</strong></span>
+                        <span class="stat-pill">Total Logged: <strong id="expenseGrandTotal">₹0</strong></span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="plant-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Category</th>
+                                <th>Description / Note</th>
+                                <th>Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expensesLogBody">
+                            <!-- Rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <!-- ================= TAB 5: SALES & BILLING (IMAGE 3) ================= -->
@@ -470,6 +589,9 @@
             <div class="sales-split-grid">
                 <div class="card form-card">
                     <h3>New Dispatch / Invoice Form</h3>
+                    <div class="quick-sku-pad" id="kioskQuickSkus">
+                        <!-- Quick-tap SKU pills rendered by JS -->
+                    </div>
                     <form id="invoiceForm" class="plant-form">
                         <div class="form-row-2">
                             <div class="form-group">
@@ -510,6 +632,38 @@
                             </div>
                             <div id="invoiceLineItemsContainer">
                                 <!-- Rendered by JS -->
+                            </div>
+                        </div>
+
+                        <div class="lu-diesel-card">
+                            <div class="lu-card-head">
+                                <strong>Loading &amp; Unloading Wages + Diesel</strong>
+                                <span class="lu-default-tag" id="invLUDefaultHint">Manual Rate (Fly Ash)</span>
+                            </div>
+                            <div class="lu-subcard">
+                                <label class="lu-check-label">
+                                    <input type="checkbox" id="invLoadingEnabled" checked>
+                                    <span>Loading (₹/pc)</span>
+                                </label>
+                                <input type="number" id="invLoadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                                <div class="lu-subcard-amt">= <span id="invLoadingAmt">₹0</span></div>
+                            </div>
+                            <div class="lu-subcard">
+                                <label class="lu-check-label">
+                                    <input type="checkbox" id="invUnloadingEnabled" checked>
+                                    <span>Unloading (₹/pc)</span>
+                                </label>
+                                <input type="number" id="invUnloadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                                <div class="lu-subcard-amt">= <span id="invUnloadingAmt">₹0</span></div>
+                            </div>
+                            <div class="lu-subcard">
+                                <label class="lu-diesel-label" for="invDieselExpense">Diesel Cost (₹)</label>
+                                <input type="number" id="invDieselExpense" min="0" step="1" placeholder="e.g., 1200">
+                                <small class="muted-note">Trip fuel expense (internal only, not added to bill)</small>
+                            </div>
+                            <div class="lu-card-footer">
+                                <span>Total Loading + Unloading Wages:</span>
+                                <strong id="invTotalLU">₹0</strong>
                             </div>
                         </div>
 
@@ -593,7 +747,7 @@
                         <div><span>Location</span><strong>Uthangarai, Krishnagiri, Tamil Nadu</strong></div>
                         <div><span>Proprietors</span><strong>S. Vijayakumar &amp; S. Vignesh</strong></div>
                         <div><span>Default GST Rate</span><strong>18% (CGST 9% + SGST 9%)</strong></div>
-                        <div><span>Storage Mode</span><strong>Real-Time LocalStorage + Multi-Tab Live Sync</strong></div>
+                        <div><span>Storage Mode</span><strong id="storageModeLabel">Real-Time LocalStorage + Sync</strong></div>
                     </div>
                     <div class="settings-actions">
                         <button type="button" class="btn-dark-slate" id="exportDataBtn">
@@ -629,6 +783,53 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Cross-Device Cloud Sync & Counter Tablet POS Setup (₹0 Free) -->
+            <div class="card section-card" id="cloudSyncCard">
+                <div class="card-header-between">
+                    <div>
+                        <h3>Cross-Device Cloud Sync &amp; Counter Tablet Mode (₹0 Free)</h3>
+                        <p class="muted-note">Sync live across phones, shop billing tablet &amp; PC over mobile data or Wi-Fi with zero monthly cost</p>
+                    </div>
+                    <span class="status-badge status-pending" id="cloudSyncBadge">Local Only</span>
+                </div>
+                <form id="cloudSyncForm" class="plant-form">
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="cloudSyncUrlInput">Free Firebase Realtime Database URL</label>
+                            <input type="url" id="cloudSyncUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="cloudSyncRoomInput">Plant Sync ID (Shared Code)</label>
+                            <input type="text" id="cloudSyncRoomInput" value="pin-enterprises-live" placeholder="e.g. pin-enterprises-live">
+                        </div>
+                    </div>
+                    <div class="settings-actions">
+                        <button type="submit" class="btn-terracotta" id="saveCloudSyncBtn">
+                            <i class="fas fa-cloud-upload-alt"></i> Connect &amp; Sync Now
+                        </button>
+                        <button type="button" class="btn-dark-slate" id="copyOwnerSyncLinkBtn">
+                            <i class="fas fa-link"></i> Copy Phone / Owner Sync Link
+                        </button>
+                        <button type="button" class="btn-outline" id="copyTabletBillingLinkBtn">
+                            <i class="fas fa-tablet-alt"></i> Copy Counter Tablet Billing Link
+                        </button>
+                        <button type="button" class="btn-outline-danger" id="disconnectCloudSyncBtn" style="display:none;">
+                            Disconnect Cloud Sync
+                        </button>
+                    </div>
+                </form>
+                <details class="sync-help-details">
+                    <summary>How to set up ₹0 Free Live Sync + Counter Tablet Billing (2-minute guide)</summary>
+                    <ol class="sync-help-steps">
+                        <li><strong>Zero software cost (₹0/month):</strong> On your live website (<code>pinenterprises.live</code>), use Google Firebase Realtime Database <strong>Spark (Free) Plan</strong> (1 GB storage, 100 live connections, never sleeps). No server or monthly fees needed.</li>
+                        <li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> &rarr; <strong>Create project</strong> &rarr; <strong>Build &rarr; Realtime Database &rarr; Create Database</strong> &rarr; Start in test mode (or allow read/write on <code>/plants</code>).</li>
+                        <li>Copy the database URL (example: <code>https://pin-plant-default-rtdb.firebaseio.com</code>), paste it above, and click <strong>Connect &amp; Sync Now</strong>.</li>
+                        <li>Click <strong>Copy Phone / Owner Sync Link</strong> and open it once on Vicky Anna's phone so both phones sync live.</li>
+                        <li>For the shop counter tablet: click <strong>Copy Counter Tablet Billing Link</strong>, open it on the shop tablet, and tap <strong>Add to Home Screen</strong> — it opens in Billing-Only POS Mode!</li>
+                    </ol>
+                </details>
+            </div>
         </section>
     </main>
 
@@ -661,10 +862,11 @@
     <div id="inwardModal" class="modal-backdrop">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>Record Purchase / Load Unloaded</h3>
+                <h3 id="inwardModalTitle">Record Purchase / Load Unloaded</h3>
                 <button type="button" class="modal-close-btn" data-close="inwardModal">&times;</button>
             </div>
             <form id="inwardMaterialForm" class="plant-form">
+                <input type="hidden" id="inwardEditId">
                 <div class="form-group">
                     <label for="inwardMaterialSelect">Material</label>
                     <select id="inwardMaterialSelect" required></select>
@@ -675,26 +877,31 @@
                         <input type="number" id="inwardQty" min="0.1" step="0.1" placeholder="e.g. 100" required>
                     </div>
                     <div class="form-group">
-                        <label for="inwardDate">Unload Date</label>
-                        <input type="date" id="inwardDate" required>
+                        <label for="inwardPrice">Price (₹)</label>
+                        <input type="number" id="inwardPrice" min="0" step="1" placeholder="e.g. 38000" required>
                     </div>
+                </div>
+                <div class="form-group">
+                    <label for="inwardDate">Unload Date</label>
+                    <input type="date" id="inwardDate" required>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-outline" data-close="inwardModal">Cancel</button>
-                    <button type="submit" class="btn-dark-slate">Add to Stock</button>
+                    <button type="submit" class="btn-dark-slate" id="inwardSubmitBtn">Add to Stock</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Add Worker Modal -->
+    <!-- Add / Edit Worker Modal -->
     <div id="addWorkerModal" class="modal-backdrop">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>Add New Worker</h3>
+                <h3 id="workerModalTitle">Add New Worker</h3>
                 <button type="button" class="modal-close-btn" data-close="addWorkerModal">&times;</button>
             </div>
             <form id="addWorkerForm" class="plant-form">
+                <input type="hidden" id="editWorkerId">
                 <div class="form-group">
                     <label for="newWorkerName">Worker Name</label>
                     <input type="text" id="newWorkerName" placeholder="e.g. M. Karthik" required>
@@ -714,7 +921,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-outline" data-close="addWorkerModal">Cancel</button>
-                    <button type="submit" class="btn-terracotta">Save Worker</button>
+                    <button type="submit" class="btn-terracotta" id="workerSubmitBtn">Save Worker</button>
                 </div>
             </form>
         </div>
@@ -738,6 +945,235 @@
                     <button type="button" class="btn-outline" data-close="advanceModal">Cancel</button>
                     <button type="submit" class="btn-terracotta">Record Advance</button>
                 </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Yard Stock Modal -->
+    <div id="editStockModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Edit Yard Stock &amp; Rates <span id="editStockSkuBadge" class="muted-note"></span></h3>
+                <button type="button" class="modal-close-btn" data-close="editStockModal">&times;</button>
+            </div>
+            <form id="editStockForm" class="plant-form">
+                <input type="hidden" id="editStockSkuId">
+                <div class="form-group">
+                    <label for="editStockQty">Yard Stock (pcs)</label>
+                    <input type="number" id="editStockQty" min="0" step="1" required>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="editStockWage">Wage Rate (₹/pc)</label>
+                        <input type="number" id="editStockWage" min="0" step="0.10" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editStockPrice">Sale Price (₹/pc)</label>
+                        <input type="number" id="editStockPrice" min="0" step="0.10" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="editStockModal">Cancel</button>
+                    <button type="submit" class="btn-terracotta">Save Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Production Entry Modal -->
+    <div id="editProductionModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Edit Production Entry</h3>
+                <button type="button" class="modal-close-btn" data-close="editProductionModal">&times;</button>
+            </div>
+            <form id="editProductionForm" class="plant-form">
+                <input type="hidden" id="editProdId">
+                <div class="form-group">
+                    <label for="editProdDate">Production Date</label>
+                    <input type="date" id="editProdDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="editProdSku">Brick / Block SKU</label>
+                    <select id="editProdSku" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Shift</label>
+                    <div class="radio-pill-group">
+                        <label class="radio-pill active">
+                            <input type="radio" name="editProdShift" value="Day Shift" checked>
+                            <span><i class="fas fa-sun"></i> Day Shift (8 AM - 5 PM)</span>
+                        </label>
+                        <label class="radio-pill">
+                            <input type="radio" name="editProdShift" value="Night Shift">
+                            <span><i class="far fa-moon"></i> Night Shift</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="editProdQty">Bricks Produced (pcs)</label>
+                    <input type="number" id="editProdQty" min="1" step="1" required>
+                    <div class="live-calc-hint" id="editProdWageHint">Estimated Wage Pool: ₹0</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="editProductionModal">Cancel</button>
+                    <button type="submit" class="btn-terracotta">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Dispatch / Invoice Modal -->
+    <div id="editInvoiceModal" class="modal-backdrop">
+        <div class="modal-card modal-lg">
+            <div class="modal-header">
+                <h3>Edit Dispatch / Invoice <span id="editInvBillBadge" class="muted-note"></span></h3>
+                <button type="button" class="modal-close-btn" data-close="editInvoiceModal">&times;</button>
+            </div>
+            <form id="editInvoiceForm" class="plant-form">
+                <input type="hidden" id="editInvId">
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="editInvDate">Dispatch Date</label>
+                        <input type="date" id="editInvDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editInvVehicle">Vehicle Number</label>
+                        <input type="text" id="editInvVehicle" placeholder="e.g. TN 24 AD 4812" required>
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="editInvCustomer">Customer Name</label>
+                        <input type="text" id="editInvCustomer" placeholder="e.g. K. Ramasamy" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editInvPhone">Phone Number</label>
+                        <input type="tel" id="editInvPhone" placeholder="e.g. 9876543210" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Billing Type</label>
+                    <div class="gst-toggle-row">
+                        <span id="editLblMemoMode" class="toggle-text active">0% Cash Memo / Estimate</span>
+                        <label class="switch">
+                            <input type="checkbox" id="editInvGstToggle">
+                            <span class="slider round"></span>
+                        </label>
+                        <span id="editLblGstMode" class="toggle-text">18% GST Invoice</span>
+                    </div>
+                </div>
+
+                <div class="line-items-section">
+                    <div class="line-items-header">
+                        <span>Product Line Items</span>
+                        <button type="button" class="btn-small-outline" id="editAddLineItemBtn">+ Add Item</button>
+                    </div>
+                    <div class="line-items-labels">
+                        <span>Select Brick/Block SKU</span>
+                        <span>Qty (pcs)</span>
+                        <span>Price (₹/pc)</span>
+                        <span></span>
+                    </div>
+                    <div id="editInvoiceLineItemsContainer">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <div class="lu-diesel-card">
+                    <div class="lu-card-head">
+                        <strong>Loading &amp; Unloading Wages + Diesel</strong>
+                        <span class="lu-default-tag" id="editInvLUDefaultHint">Editable</span>
+                    </div>
+                    <div class="lu-subcard">
+                        <label class="lu-check-label">
+                            <input type="checkbox" id="editInvLoadingEnabled" checked>
+                            <span>Loading (₹/pc)</span>
+                        </label>
+                        <input type="number" id="editInvLoadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                        <div class="lu-subcard-amt">= <span id="editInvLoadingAmt">₹0</span></div>
+                    </div>
+                    <div class="lu-subcard">
+                        <label class="lu-check-label">
+                            <input type="checkbox" id="editInvUnloadingEnabled" checked>
+                            <span>Unloading (₹/pc)</span>
+                        </label>
+                        <input type="number" id="editInvUnloadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                        <div class="lu-subcard-amt">= <span id="editInvUnloadingAmt">₹0</span></div>
+                    </div>
+                    <div class="lu-subcard">
+                        <label class="lu-diesel-label" for="editInvDieselExpense">Diesel Cost (₹)</label>
+                        <input type="number" id="editInvDieselExpense" min="0" step="1" placeholder="e.g., 1200">
+                        <small class="muted-note">Trip fuel expense (internal only, not added to bill)</small>
+                    </div>
+                    <div class="lu-card-footer">
+                        <span>Total Loading + Unloading Wages:</span>
+                        <strong id="editInvTotalLU">₹0</strong>
+                    </div>
+                </div>
+
+                <div class="invoice-totals-box">
+                    <div class="tot-row">
+                        <span>Subtotal / Tax:</span>
+                        <strong id="editInvSubtotalTax">₹0 (Tax: ₹0)</strong>
+                    </div>
+                    <div class="tot-row grand">
+                        <span>Total Amount:</span>
+                        <strong id="editInvTotalAmount">₹0</strong>
+                    </div>
+                    <div class="tot-row input-row">
+                        <label for="editInvAdvancePaid">Advance Paid (₹):</label>
+                        <div class="edit-paid-input-wrap">
+                            <button type="button" class="btn-small-outline" id="editInvResetPaidBtn" title="Reset payment back to ₹0 (Unpaid)">Reset ₹0</button>
+                            <input type="number" id="editInvAdvancePaid" min="0" step="1" value="0">
+                        </div>
+                    </div>
+                    <div class="tot-row due">
+                        <span>Balance Due:</span>
+                        <strong id="editInvBalanceDue">₹0</strong>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline" data-close="editInvoiceModal">Cancel</button>
+                    <button type="submit" class="btn-terracotta">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add / Edit Petty Cash Expense Modal -->
+    <div id="expenseModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="expenseModalTitle">Add Plant / Petty Expense</h3>
+                <button type="button" class="modal-close-btn" data-close="expenseModal">&times;</button>
+            </div>
+            <form id="expenseForm" class="plant-form">
+                <input type="hidden" id="expenseEditId">
+                <div class="form-group">
+                    <label for="expenseDate">Date *</label>
+                    <input type="date" id="expenseDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="expenseCategory">Category</label>
+                    <select id="expenseCategory" required>
+                        <option value="Diesel / Fuel">Diesel / Fuel</option>
+                        <option value="Electricity Bill">Electricity Bill</option>
+                        <option value="Machine Repair">Machine Repair</option>
+                        <option value="Tea & Snacks">Tea &amp; Snacks</option>
+                        <option value="Transport / Other">Transport / Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="expenseAmount">Amount (₹)</label>
+                    <input type="number" id="expenseAmount" min="1" step="1" placeholder="e.g., 1500" required>
+                </div>
+                <div class="form-group">
+                    <label for="expenseNote">Description / Note</label>
+                    <input type="text" id="expenseNote" placeholder="e.g., Tractor diesel 20L" required>
+                </div>
+                <button type="submit" class="btn-terracotta full-width" id="expenseSubmitBtn">Save Expense</button>
             </form>
         </div>
     </div>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIN Enterprises — Counter Tablet Billing</title>
+    <link rel="manifest" href="manifest.json">
+    <script>
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            if (!params.get('mode')) {
+                params.set('mode', 'billing');
+            }
+            window.location.replace('dashboard.html?' + params.toString());
+        })();
+    </script>
+</head>
+<body>
+    <p>Opening Counter Tablet Billing Mode... <a href="dashboard.html?mode=billing">Click here if not redirected</a>.</p>
+</body>
+</html>

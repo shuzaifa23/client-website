@@ -668,6 +668,13 @@ body {
     color: var(--text-muted);
 }
 
+.sku-stock-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
 /* ================= FORMS ================= */
 .plant-form {
     display: flex;
@@ -962,7 +969,7 @@ body {
 /* ================= SALES & BILLING ================= */
 .sales-split-grid {
     display: grid;
-    grid-template-columns: 390px 1fr;
+    grid-template-columns: 430px 1fr;
     gap: 1.25rem;
     margin-top: 1.25rem;
     align-items: start;
@@ -1275,6 +1282,358 @@ input:checked + .slider:before {
     background: #f1f5f9;
 }
 
+.btn-table-edit {
+    padding: 0.3rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--slate-dark);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.btn-table-edit:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+.btn-table-delete {
+    padding: 0.3rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #dc2626;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.btn-table-delete:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.expense-summary-pills {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.worker-name-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+.worker-inline-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.icon-mini-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.icon-mini-btn.edit:hover {
+    background: #e2e8f0;
+    color: var(--slate-dark);
+    border-color: #94a3b8;
+}
+
+.icon-mini-btn.delete {
+    border-color: #fecaca;
+    background: #fff1f2;
+    color: #dc2626;
+}
+
+.icon-mini-btn.delete:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.edit-paid-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* ================= QUICK-TAP SKU PAD & TABLET BILLING MODE ================= */
+.quick-sku-pad {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem;
+    margin-top: 0.6rem;
+}
+
+.quick-sku-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: #f8fafc;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s ease;
+}
+
+.quick-sku-chip:hover {
+    border-color: var(--terracotta);
+    background: #fff7ed;
+}
+
+.quick-sku-chip strong {
+    font-size: 0.78rem;
+    color: var(--text-primary);
+}
+
+.quick-sku-chip span {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+.billing-kiosk-btn {
+    background: rgba(212, 90, 40, 0.25);
+    border-color: rgba(212, 90, 40, 0.55);
+}
+
+.billing-kiosk-btn:hover {
+    background: rgba(212, 90, 40, 0.42);
+}
+
+.exit-kiosk-btn {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.38);
+}
+
+body.billing-kiosk-mode .plant-tabs-nav,
+body.billing-kiosk-mode .mobile-bottom-nav,
+body.billing-kiosk-mode .admin-only-btn,
+body.billing-kiosk-mode .billing-kiosk-btn,
+body.billing-kiosk-mode .tab-panel:not(#tab-sales) {
+    display: none !important;
+}
+
+body.billing-kiosk-mode .exit-kiosk-btn {
+    display: inline-flex !important;
+}
+
+body.billing-kiosk-mode .plant-main {
+    max-width: 1460px;
+    padding-bottom: 2rem;
+}
+
+body.billing-kiosk-mode .sales-split-grid {
+    grid-template-columns: 440px 1fr;
+}
+
+body.billing-kiosk-mode .form-group input,
+body.billing-kiosk-mode .form-group select,
+body.billing-kiosk-mode .btn-terracotta,
+body.billing-kiosk-mode .quick-sku-chip {
+    min-height: 44px;
+}
+
+/* ================= CLOUD SYNC HELP ================= */
+.sync-help-details {
+    margin-top: 1rem;
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.75rem 0.95rem;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+.sync-help-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.sync-help-steps {
+    margin-top: 0.65rem;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    line-height: 1.45;
+}
+
+.sync-help-steps code {
+    background: #e2e8f0;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+}
+
+/* ================= DISPATCH L&U WAGES & DIESEL ================= */
+.lu-diesel-card {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 12px;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.lu-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.lu-card-head strong {
+    font-size: 0.86rem;
+    color: var(--text-primary);
+}
+
+.lu-default-tag {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--terracotta);
+}
+
+.lu-subcard {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.lu-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.lu-check-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+.lu-diesel-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.lu-subcard input[type="number"] {
+    width: 100%;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: #ffffff;
+}
+
+.lu-subcard input[type="number"]:disabled {
+    background: #f1f5f9;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.lu-subcard-amt {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #7c3aed;
+}
+
+.lu-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.25rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.lu-card-footer strong {
+    font-size: 0.98rem;
+    color: var(--terracotta);
+}
+
+.monthly-total-highlight {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--terracotta);
+}
+
+.ledger-cost-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    margin-top: 0.35rem;
+}
+
+.cost-badge {
+    display: inline-block;
+    padding: 0.14rem 0.42rem;
+    border-radius: 5px;
+    font-size: 0.69rem;
+    font-weight: 500;
+    background: #f1f5f9;
+    color: var(--text-secondary);
+    border: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.cost-badge-total {
+    background: #fff7ed;
+    color: #9a3412;
+    border-color: #fed7aa;
+    font-weight: 600;
+}
+
+.cost-badge-diesel {
+    background: #f0fdf4;
+    color: #166534;
+    border-color: #bbf7d0;
+    font-weight: 600;
+}
+
 .btn-table-whatsapp {
     padding: 0.3rem 0.55rem;
     border-radius: 6px;
@@ -1463,7 +1822,8 @@ input:checked + .slider:before {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    .overview-split-grid {
+    .overview-split-grid,
+    body.billing-kiosk-mode .sales-split-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -1489,7 +1849,8 @@ input:checked + .slider:before {
     .materials-grid-4,
     .pricing-grid,
     .sku-stock-row,
-    .form-row-2 {
+    .form-row-2,
+    .dispatch-costs-grid {
         grid-template-columns: 1fr;
     }
 
