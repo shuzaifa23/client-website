@@ -119,6 +119,8 @@
     let activeTodayIso = getTodayIso();
     let ledgerFilter = 'All';
     let ledgerSearch = '';
+    let ledgerDateFrom = '';
+    let ledgerDateTo = '';
     let expenseCategoryFilter = 'All';
     let serverSyncAvailable = null; // null = unknown, true = active, false = static host
     let pendingServerPush = false;
@@ -924,9 +926,14 @@
                 <td>${fmtCurrency(entry.wages)}</td>
                 <td><span class="status-badge status-updated">${esc(entry.status)}</span></td>
                 <td>
-                    <button type="button" class="btn-table-edit" data-edit-prod="${esc(entry.id)}">
-                        <i class="fas fa-pen"></i> Edit
-                    </button>
+                    <div class="table-actions">
+                        <button type="button" class="btn-table-edit" data-edit-prod="${esc(entry.id)}">
+                            <i class="fas fa-pen"></i> Edit
+                        </button>
+                        <button type="button" class="btn-table-delete" data-del-prod="${esc(entry.id)}" title="Delete production entry &amp; adjust stock">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
                 </td>
             </tr>
         `).join('');
@@ -934,6 +941,25 @@
         tbody.querySelectorAll('[data-edit-prod]').forEach(btn => {
             btn.addEventListener('click', () => openEditProductionModal(btn.dataset.editProd));
         });
+        tbody.querySelectorAll('[data-del-prod]').forEach(btn => {
+            btn.addEventListener('click', () => deleteProductionEntry(btn.dataset.delProd));
+        });
+    }
+
+    function deleteProductionEntry(prodId) {
+        const entry = state.productionEntries.find(e => String(e.id) === String(prodId));
+        if (!entry) return;
+        if (!confirm(`Delete production entry "${entry.product}" (${fmtNum(entry.qty)} pcs on ${fmtDateDisplay(entry.date)})? Yard stock and wages will be adjusted.`)) {
+            return;
+        }
+        const sku = state.skus.find(s => s.id === entry.skuId);
+        if (sku) {
+            sku.stock = Math.max(0, sku.stock - (Number(entry.qty) || 0));
+        }
+        state.productionEntries = state.productionEntries.filter(e => String(e.id) !== String(prodId));
+        saveState();
+        renderAll();
+        showToast(`Deleted production entry & adjusted ${sku ? sku.shortName : 'yard'} stock.`);
     }
 
     function updateWageHintFor(skuSelectId, qtyInputId, hintId) {
@@ -1432,8 +1458,29 @@
                 inv.id.toLowerCase().includes(q) ||
                 inv.vehicleNo.toLowerCase().includes(q) ||
                 inv.itemsSummary.toLowerCase().includes(q);
-            return matchesTab && matchesSearch;
+            const invDate = inv.date || '';
+            const matchesFrom = !ledgerDateFrom || (invDate && invDate >= ledgerDateFrom);
+            const matchesTo = !ledgerDateTo || (invDate && invDate <= ledgerDateTo);
+            return matchesTab && matchesSearch && matchesFrom && matchesTo;
         });
+
+        const sumLoad = filtered.reduce((s, i) => s + (i.loadingEnabled !== false ? (Number(i.loadingAmount) || 0) : 0), 0);
+        const sumUnload = filtered.reduce((s, i) => s + (i.unloadingEnabled !== false ? (Number(i.unloadingAmount) || 0) : 0), 0);
+        const sumTotalLU = filtered.reduce((s, i) => s + (Number(i.totalLUWages) || 0), 0);
+        const sumDiesel = filtered.reduce((s, i) => s + (Number(i.dieselExpense) || 0), 0);
+
+        const matchCountEl = document.getElementById('ledgerMatchCount');
+        const sumLoadEl = document.getElementById('ledgerSumLoad');
+        const sumUnloadEl = document.getElementById('ledgerSumUnload');
+        const sumTotalLUEl = document.getElementById('ledgerSumTotalLU');
+        const sumDieselEl = document.getElementById('ledgerSumDiesel');
+        const clearDateBtn = document.getElementById('ledgerDateClearBtn');
+        if (matchCountEl) matchCountEl.textContent = String(filtered.length);
+        if (sumLoadEl) sumLoadEl.textContent = fmtCurrency(sumLoad);
+        if (sumUnloadEl) sumUnloadEl.textContent = fmtCurrency(sumUnload);
+        if (sumTotalLUEl) sumTotalLUEl.textContent = fmtCurrency(sumTotalLU);
+        if (sumDieselEl) sumDieselEl.textContent = fmtCurrency(sumDiesel);
+        if (clearDateBtn) clearDateBtn.style.display = (ledgerDateFrom || ledgerDateTo) ? 'inline-flex' : 'none';
 
         const tbody = document.getElementById('billingLedgerBody');
         if (filtered.length === 0) {
@@ -2754,6 +2801,21 @@
         });
         document.getElementById('ledgerSearchInput').addEventListener('input', function () {
             ledgerSearch = this.value;
+            renderSales();
+        });
+        document.getElementById('ledgerDateFrom').addEventListener('change', function () {
+            ledgerDateFrom = this.value;
+            renderSales();
+        });
+        document.getElementById('ledgerDateTo').addEventListener('change', function () {
+            ledgerDateTo = this.value;
+            renderSales();
+        });
+        document.getElementById('ledgerDateClearBtn').addEventListener('click', () => {
+            ledgerDateFrom = '';
+            ledgerDateTo = '';
+            document.getElementById('ledgerDateFrom').value = '';
+            document.getElementById('ledgerDateTo').value = '';
             renderSales();
         });
 

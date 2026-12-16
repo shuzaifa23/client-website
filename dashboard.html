@@ -708,6 +708,22 @@
                             <input type="text" id="ledgerSearchInput" placeholder="Search customer, bill, vehicle...">
                         </div>
                     </div>
+                    <div class="ledger-lu-bar">
+                        <div class="ledger-date-range">
+                            <label for="ledgerDateFrom">From</label>
+                            <input type="date" id="ledgerDateFrom" class="compact-date">
+                            <label for="ledgerDateTo">To</label>
+                            <input type="date" id="ledgerDateTo" class="compact-date">
+                            <button type="button" class="btn-small-outline" id="ledgerDateClearBtn" style="display:none;">Clear</button>
+                        </div>
+                        <div class="ledger-lu-totals">
+                            <span class="cost-badge">Dispatches: <strong id="ledgerMatchCount">0</strong></span>
+                            <span class="cost-badge">Load: <strong id="ledgerSumLoad">₹0</strong></span>
+                            <span class="cost-badge">Unload: <strong id="ledgerSumUnload">₹0</strong></span>
+                            <span class="cost-badge cost-badge-total">L&amp;U Wages Total: <strong id="ledgerSumTotalLU">₹0</strong></span>
+                            <span class="cost-badge cost-badge-diesel">Diesel: <strong id="ledgerSumDiesel">₹0</strong></span>
+                        </div>
+                    </div>
                     <div class="table-responsive">
                         <table class="plant-table">
                             <thead>
