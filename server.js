@@ -110,6 +110,16 @@ const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = decodeURIComponent(reqUrl.pathname);
 
+    if (pathname === '/api/version' && req.method === 'GET') {
+        const data = readStoredState();
+        sendJson(res, 200, {
+            ok: true,
+            updatedAt: data ? Number(data._updatedAt) || 0 : 0,
+            storage: 'local-file'
+        });
+        return;
+    }
+
     if (pathname === '/api/state' && req.method === 'GET') {
         const data = readStoredState();
         sendJson(res, 200, { ok: true, state: data });

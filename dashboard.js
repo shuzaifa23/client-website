@@ -130,7 +130,12 @@
     let pendingCloudPush = false;
     let isPushingToCloud = false;
     let cloudEventSource = null;
+    let cloudPollTimer = null;
+    let isPollingCloudVersion = false;
+    let needsCloudPushRetry = false;
     let cloudConnected = false;
+    let cloudStorageBackend = '';
+    let cloudLastError = '';
     let cloudConfig = readCloudConfig();
     const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
 
@@ -185,21 +190,27 @@
     function readCloudConfig() {
         try {
             const raw = localStorage.getItem(CLOUD_SYNC_KEY);
-            if (!raw) return { url: '', room: 'pin-enterprises-live' };
+            if (!raw) return { url: '', room: 'pin-enterprises-live', token: '' };
             const parsed = JSON.parse(raw);
             return {
                 url: sanitizeCloudUrl(parsed && parsed.url),
-                room: sanitizeCloudRoom(parsed && parsed.room)
+                room: sanitizeCloudRoom(parsed && parsed.room),
+                token: sanitizeCloudToken(parsed && parsed.token)
             };
         } catch (_) {
-            return { url: '', room: 'pin-enterprises-live' };
+            return { url: '', room: 'pin-enterprises-live', token: '' };
         }
     }
 
     function sanitizeCloudUrl(url) {
-        const trimmed = String(url || '').trim().replace(/\/+$/, '');
+        let trimmed = String(url || '').trim().replace(/\/+$/, '');
         if (!trimmed) return '';
-        return /^https:\/\/[a-zA-Z0-9.-]+/.test(trimmed) ? trimmed : '';
+        trimmed = trimmed.replace(/\/api\/(state|version|health)$/i, '').replace(/\/+$/, '');
+        if (/^https:\/\/[a-zA-Z0-9.-]+(:\d+)?(\/.*)?$/.test(trimmed)) return trimmed;
+        if (/^http:\/\/(localhost|127\.0\.0\.1|10\.[0-9.]+|192\.168\.[0-9.]+|172\.(1[6-9]|2\d|3[01])\.[0-9.]+)(:\d+)?(\/.*)?$/i.test(trimmed)) {
+            return trimmed;
+        }
+        return '';
     }
 
     function sanitizeCloudRoom(room) {
@@ -207,16 +218,54 @@
         return clean || 'pin-enterprises-live';
     }
 
+    function sanitizeCloudToken(token) {
+        return String(token || '').trim();
+    }
+
+    function isFirebaseCloudUrl(url) {
+        return /\.(firebaseio\.com|firebasedatabase\.app)(:\d+)?(\/|$)/i.test(String(url || ''));
+    }
+
+    function getCloudProvider(cfg) {
+        const c = cfg || cloudConfig;
+        if (!c || !c.url) return '';
+        return isFirebaseCloudUrl(c.url) ? 'firebase' : 'worker';
+    }
+
+    function getCloudHeaders(cfg, includeJsonContentType) {
+        const c = cfg || cloudConfig;
+        const headers = {};
+        if (includeJsonContentType) {
+            headers['Content-Type'] = 'application/json';
+        }
+        if (c && c.token) {
+            headers['X-Sync-Token'] = c.token;
+        }
+        return headers;
+    }
+
     function getCloudEndpoint(cfg) {
         const c = cfg || cloudConfig;
         if (!c || !c.url) return '';
-        return `${c.url}/plants/${encodeURIComponent(c.room || 'pin-enterprises-live')}.json`;
+        const room = encodeURIComponent(c.room || 'pin-enterprises-live');
+        if (isFirebaseCloudUrl(c.url)) {
+            return `${c.url}/plants/${room}.json`;
+        }
+        return `${c.url}/api/state?room=${room}`;
     }
 
-    function saveCloudConfig(url, room) {
+    function getCloudVersionEndpoint(cfg) {
+        const c = cfg || cloudConfig;
+        if (!c || !c.url || isFirebaseCloudUrl(c.url)) return '';
+        const room = encodeURIComponent(c.room || 'pin-enterprises-live');
+        return `${c.url}/api/version?room=${room}`;
+    }
+
+    function saveCloudConfig(url, room, token) {
         cloudConfig = {
             url: sanitizeCloudUrl(url),
-            room: sanitizeCloudRoom(room)
+            room: sanitizeCloudRoom(room),
+            token: sanitizeCloudToken(token)
         };
         try {
             if (cloudConfig.url) {
@@ -230,23 +279,41 @@
 
     function updateSyncStatusIndicators() {
         const syncLabel = document.getElementById('liveSyncStatus');
+        const statusPill = document.getElementById('cloudStatusPill');
         const modeLabel = document.getElementById('storageModeLabel');
         const cloudBadge = document.getElementById('cloudSyncBadge');
         const now = new Date();
         const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const hasConfiguredCloud = Boolean(cloudConfig.url);
 
+        if (statusPill) {
+            statusPill.classList.toggle('local-only', !cloudConnected && !hasConfiguredCloud && serverSyncAvailable !== true);
+            statusPill.classList.toggle('sync-error', !cloudConnected && hasConfiguredCloud && serverSyncAvailable !== true);
+        }
         if (syncLabel) {
             if (cloudConnected) {
                 syncLabel.textContent = `Cloud Synced • ${timeStr}`;
+            } else if (hasConfiguredCloud && serverSyncAvailable !== true) {
+                syncLabel.textContent = `Sync Retry • Tap to Check`;
             } else if (serverSyncAvailable === true) {
                 syncLabel.textContent = `LAN Synced • ${timeStr}`;
             } else {
-                syncLabel.textContent = `Local Saved • ${timeStr}`;
+                syncLabel.textContent = `Local Only • Tap to Sync`;
             }
         }
         if (modeLabel) {
             if (cloudConnected) {
-                modeLabel.textContent = 'Cross-Device Cloud Sync + LocalStorage';
+                const backendDesc =
+                    cloudStorageBackend === 'd1'
+                        ? 'Cloudflare D1 SQLite'
+                        : cloudStorageBackend === 'kv'
+                            ? 'Cloudflare KV'
+                            : getCloudProvider() === 'worker'
+                                ? 'Cloudflare Worker'
+                                : 'Cross-Device Cloud';
+                modeLabel.textContent = `${backendDesc} Sync + LocalStorage`;
+            } else if (hasConfiguredCloud && serverSyncAvailable !== true) {
+                modeLabel.textContent = 'Cloud Sync Unreachable / Retrying (+ LocalStorage)';
             } else if (serverSyncAvailable === true) {
                 modeLabel.textContent = 'Local Server + Wi-Fi LAN Sync';
             } else {
@@ -255,10 +322,18 @@
         }
         if (cloudBadge) {
             if (cloudConnected) {
-                cloudBadge.textContent = `Connected (${cloudConfig.room})`;
+                const backendTag =
+                    cloudStorageBackend === 'd1'
+                        ? 'D1'
+                        : cloudStorageBackend === 'kv'
+                            ? 'KV'
+                            : getCloudProvider() === 'worker'
+                                ? 'Worker'
+                                : 'Firebase';
+                cloudBadge.textContent = `Connected ${backendTag} (${cloudConfig.room})`;
                 cloudBadge.className = 'status-badge status-paid';
             } else if (cloudConfig.url) {
-                cloudBadge.textContent = 'Connecting / Check URL';
+                cloudBadge.textContent = cloudLastError ? 'Check URL / Passcode' : 'Connecting / Check URL';
                 cloudBadge.className = 'status-badge status-partial';
             } else {
                 cloudBadge.textContent = serverSyncAvailable === true ? 'LAN Only' : 'Local Only';
@@ -380,27 +455,60 @@
 
     async function pushStateToCloud() {
         const endpoint = getCloudEndpoint();
-        if (!endpoint) return;
+        const provider = getCloudProvider();
+        if (!endpoint || !provider) return;
         if (isPushingToCloud) {
             pendingCloudPush = true;
             return;
         }
         isPushingToCloud = true;
         try {
-            const res = await fetch(endpoint, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(state)
-            });
-            if (res.ok) {
-                cloudConnected = true;
-                updateSyncStatusIndicators();
+            if (provider === 'firebase') {
+                const res = await fetch(endpoint, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(state)
+                });
+                if (res.ok) {
+                    cloudConnected = true;
+                    cloudStorageBackend = 'firebase';
+                    cloudLastError = '';
+                    needsCloudPushRetry = false;
+                } else {
+                    cloudConnected = false;
+                    needsCloudPushRetry = true;
+                    cloudLastError = `HTTP ${res.status}`;
+                }
             } else {
-                cloudConnected = false;
-                updateSyncStatusIndicators();
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: getCloudHeaders(cloudConfig, true),
+                    body: JSON.stringify({ room: cloudConfig.room, state })
+                });
+                let data = null;
+                try {
+                    data = await res.json();
+                } catch (_) {}
+                if (res.ok && data && data.ok) {
+                    cloudConnected = true;
+                    cloudStorageBackend = data.storage || 'worker';
+                    cloudLastError = '';
+                    needsCloudPushRetry = false;
+                    if (data.updatedAt && Number(data.updatedAt) > (Number(state._updatedAt) || 0)) {
+                        state._updatedAt = Number(data.updatedAt);
+                        persistLocalOnly(state);
+                    }
+                } else {
+                    cloudConnected = false;
+                    needsCloudPushRetry = true;
+                    cloudLastError = (data && data.error) || `HTTP ${res.status}`;
+                }
             }
-        } catch (_) {
+            updateSyncStatusIndicators();
+        } catch (err) {
             cloudConnected = false;
+            needsCloudPushRetry = true;
+            cloudLastError = (err && err.message) || 'Network error';
             updateSyncStatusIndicators();
         } finally {
             isPushingToCloud = false;
@@ -413,64 +521,158 @@
 
     async function pullStateFromCloud() {
         const endpoint = getCloudEndpoint();
-        if (!endpoint) return false;
+        const provider = getCloudProvider();
+        if (!endpoint || !provider) return false;
         try {
-            const res = await fetch(endpoint, { cache: 'no-store' });
+            const res = await fetch(endpoint, {
+                headers: provider === 'worker' ? getCloudHeaders(cloudConfig, false) : undefined,
+                cache: 'no-store'
+            });
+            let payload = null;
+            try {
+                payload = await res.json();
+            } catch (_) {}
+
             if (!res.ok) {
                 cloudConnected = false;
+                cloudLastError = (payload && payload.error) || `HTTP ${res.status}`;
                 updateSyncStatusIndicators();
                 return false;
             }
-            const remoteData = await res.json();
+
+            if (provider === 'firebase') {
+                cloudConnected = true;
+                cloudStorageBackend = 'firebase';
+                cloudLastError = '';
+                await reconcileRemoteData(payload, pushStateToCloud);
+                return true;
+            }
+
+            if (!payload || !payload.ok) {
+                cloudConnected = false;
+                cloudLastError = (payload && payload.error) || 'Invalid Worker API response';
+                updateSyncStatusIndicators();
+                return false;
+            }
+
             cloudConnected = true;
-            await reconcileRemoteData(remoteData, pushStateToCloud);
+            cloudStorageBackend = payload.storage || 'worker';
+            cloudLastError = '';
+            await reconcileRemoteData(payload.state || null, pushStateToCloud);
             return true;
-        } catch (_) {
+        } catch (err) {
             cloudConnected = false;
+            cloudLastError = (err && err.message) || 'Network error';
             updateSyncStatusIndicators();
             return false;
         }
     }
 
-    function disconnectCloudStream() {
+    function disconnectCloudStream(resetStatus) {
         if (cloudEventSource) {
             cloudEventSource.close();
             cloudEventSource = null;
         }
-        cloudConnected = false;
+        if (cloudPollTimer) {
+            clearInterval(cloudPollTimer);
+            cloudPollTimer = null;
+        }
+        if (resetStatus !== false) {
+            cloudConnected = false;
+            cloudStorageBackend = '';
+            cloudLastError = '';
+            needsCloudPushRetry = false;
+        }
     }
 
     function connectCloudEvents() {
         const endpoint = getCloudEndpoint();
-        if (!endpoint || typeof EventSource === 'undefined') return;
-        disconnectCloudStream();
-        try {
-            cloudEventSource = new EventSource(endpoint);
-            cloudEventSource.addEventListener('put', ev => {
-                cloudConnected = true;
-                try {
-                    const payload = JSON.parse(ev.data || '{}');
-                    if (payload.path === '/' && payload.data) {
-                        const remote = normalizeState(payload.data);
-                        if (remote && (remote._updatedAt || 0) > (state._updatedAt || 0)) {
-                            applyRemoteState(remote);
+        const provider = getCloudProvider();
+        if (!endpoint || !provider) return;
+        disconnectCloudStream(false);
+
+        if (provider === 'firebase') {
+            if (typeof EventSource === 'undefined') return;
+            try {
+                cloudEventSource = new EventSource(endpoint);
+                cloudEventSource.addEventListener('put', ev => {
+                    cloudConnected = true;
+                    cloudStorageBackend = 'firebase';
+                    try {
+                        const payload = JSON.parse(ev.data || '{}');
+                        if (payload.path === '/' && payload.data) {
+                            const remote = normalizeState(payload.data);
+                            if (remote && (remote._updatedAt || 0) > (state._updatedAt || 0)) {
+                                applyRemoteState(remote);
+                                return;
+                            }
+                        } else if (payload.path && payload.path !== '/') {
+                            pullStateFromCloud();
                             return;
                         }
-                    } else if (payload.path && payload.path !== '/') {
+                        updateSyncStatusIndicators();
+                    } catch (_) {
                         pullStateFromCloud();
-                        return;
                     }
+                });
+                cloudEventSource.addEventListener('patch', () => pullStateFromCloud());
+                cloudEventSource.onerror = () => {
+                    cloudConnected = false;
                     updateSyncStatusIndicators();
-                } catch (_) {
-                    pullStateFromCloud();
+                };
+            } catch (_) {}
+            return;
+        }
+
+        // Cloudflare Worker / custom REST endpoint: lightweight /api/version poll while tab is visible
+        const versionUrl = getCloudVersionEndpoint();
+        if (!versionUrl) return;
+        cloudPollTimer = setInterval(async () => {
+            if (document.visibilityState !== 'visible' || isPushingToCloud || isPollingCloudVersion) return;
+            isPollingCloudVersion = true;
+            try {
+                if (needsCloudPushRetry) {
+                    await pullStateFromCloud();
+                    return;
                 }
-            });
-            cloudEventSource.addEventListener('patch', () => pullStateFromCloud());
-            cloudEventSource.onerror = () => {
+                const res = await fetch(versionUrl, {
+                    headers: getCloudHeaders(cloudConfig, false),
+                    cache: 'no-store'
+                });
+                if (res.status === 404) {
+                    await pullStateFromCloud();
+                    return;
+                }
+                let ver = null;
+                try {
+                    ver = await res.json();
+                } catch (_) {}
+                if (!res.ok || !ver || !ver.ok) {
+                    cloudConnected = false;
+                    cloudLastError = (ver && ver.error) || `HTTP ${res.status}`;
+                    updateSyncStatusIndicators();
+                    return;
+                }
+                cloudConnected = true;
+                cloudLastError = '';
+                cloudStorageBackend = ver.storage || cloudStorageBackend || 'worker';
+                const remoteTs = Number(ver.updatedAt) || 0;
+                const localTs = Number(state._updatedAt) || 0;
+                if (remoteTs > localTs || (!hasMeaningfulData(state) && remoteTs > 0)) {
+                    await pullStateFromCloud();
+                } else if (localTs > remoteTs && hasMeaningfulData(state)) {
+                    await pushStateToCloud();
+                } else {
+                    updateSyncStatusIndicators();
+                }
+            } catch (err) {
                 cloudConnected = false;
+                cloudLastError = (err && err.message) || 'Network error';
                 updateSyncStatusIndicators();
-            };
-        } catch (_) {}
+            } finally {
+                isPollingCloudVersion = false;
+            }
+        }, 8000);
     }
 
     async function initSyncEngines() {
@@ -481,6 +683,8 @@
         if (getCloudEndpoint()) {
             const ok = await pullStateFromCloud();
             if (ok) connectCloudEvents();
+        } else {
+            disconnectCloudStream(true);
         }
         updateSyncStatusIndicators();
     }
@@ -810,7 +1014,7 @@
                     <label for="price-${sku.id}">Enter Price (₹ / pc)</label>
                     <div class="price-input-wrap">
                         <span>₹</span>
-                        <input type="number" step="0.10" min="0" id="price-${sku.id}" data-sku-price="${sku.id}" value="${fmtDecimal(sku.salePrice, 2)}">
+                        <input type="number" step="any" min="0" id="price-${sku.id}" data-sku-price="${sku.id}" value="${fmtDecimal(sku.salePrice, 2)}">
                         <span>/ pc</span>
                     </div>
                 </div>
@@ -1597,7 +1801,7 @@
                             <span class="cost-badge cost-badge-diesel">Diesel: ${fmtCurrency(inv.dieselExpense || 0)}</span>
                         </div>
                     </td>
-                    <td>${esc(inv.vehicleNo)}</td>
+                    <td>${esc(inv.vehicleNo || '-')}</td>
                     <td>${esc(inv.itemsSummary)}</td>
                     <td>
                         <strong>${fmtCurrency(inv.totalValue)}</strong><br>
@@ -1700,10 +1904,10 @@
                     <input type="number" step="1" min="0" class="settings-inline-input" data-setting-stock="${sku.id}" value="${sku.stock}">
                 </td>
                 <td>
-                    <input type="number" step="0.10" min="0" class="settings-inline-input" data-setting-wage="${sku.id}" value="${fmtDecimal(sku.wageRate, 2)}">
+                    <input type="number" step="any" min="0" class="settings-inline-input" data-setting-wage="${sku.id}" value="${fmtDecimal(sku.wageRate, 2)}">
                 </td>
                 <td>
-                    <input type="number" step="0.10" min="0" class="settings-inline-input" data-setting-price="${sku.id}" value="${fmtDecimal(sku.salePrice, 2)}">
+                    <input type="number" step="any" min="0" class="settings-inline-input" data-setting-price="${sku.id}" value="${fmtDecimal(sku.salePrice, 2)}">
                 </td>
             </tr>
         `).join('');
@@ -1777,12 +1981,16 @@
 
         const urlInp = document.getElementById('cloudSyncUrlInput');
         const roomInp = document.getElementById('cloudSyncRoomInput');
+        const tokenInp = document.getElementById('cloudSyncTokenInput');
         const discBtn = document.getElementById('disconnectCloudSyncBtn');
         if (urlInp && document.activeElement !== urlInp) {
             urlInp.value = cloudConfig.url || '';
         }
         if (roomInp && document.activeElement !== roomInp) {
-            roomInp.value = cloudConfig.room || 'pin-enterprises-live';
+            roomInp.value = cloudConfig.url ? (cloudConfig.room || 'pin-enterprises-live') : '';
+        }
+        if (tokenInp && document.activeElement !== tokenInp) {
+            tokenInp.value = cloudConfig.token || '';
         }
         if (discBtn) {
             discBtn.style.display = cloudConfig.url ? 'inline-flex' : 'none';
@@ -1872,7 +2080,7 @@
                 ${state.skus.map(s => `<option value="${s.id}" ${s.id === sku.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select>
             <input type="number" class="li-qty" min="1" step="1" placeholder="Qty" value="${esc(qtyVal)}">
-            <input type="number" class="li-price" min="0" step="0.1" value="${esc(priceVal)}">
+            <input type="number" class="li-price" min="0" step="any" value="${esc(priceVal)}">
             <button type="button" class="remove-line-btn" title="Remove item"><i class="fas fa-trash-alt"></i></button>
         `;
 
@@ -2270,6 +2478,9 @@
         if (cloudConfig.url) {
             url.searchParams.set('syncUrl', cloudConfig.url);
             url.searchParams.set('syncRoom', cloudConfig.room || 'pin-enterprises-live');
+            if (cloudConfig.token) {
+                url.searchParams.set('syncToken', cloudConfig.token);
+            }
         } else if (billingOnly) {
             url.searchParams.set('mode', 'billing');
         }
@@ -2318,15 +2529,17 @@
         updateLiveClock();
         setInterval(updateLiveClock, 1000);
 
-        // Bootstrap URL sync parameters (?syncUrl=...&syncRoom=...&mode=billing)
+        // Bootstrap URL sync parameters (?syncUrl=...&syncRoom=...&syncToken=...&mode=billing)
         const urlParams = new URLSearchParams(window.location.search);
         const paramSyncUrl = urlParams.get('syncUrl');
         const paramSyncRoom = urlParams.get('syncRoom');
+        const paramSyncToken = urlParams.get('syncToken');
         const paramMode = urlParams.get('mode');
         if (paramSyncUrl) {
-            saveCloudConfig(paramSyncUrl, paramSyncRoom || cloudConfig.room);
+            saveCloudConfig(paramSyncUrl, paramSyncRoom || cloudConfig.room, paramSyncToken !== null ? paramSyncToken : cloudConfig.token);
             urlParams.delete('syncUrl');
             urlParams.delete('syncRoom');
+            urlParams.delete('syncToken');
             const cleanQs = urlParams.toString();
             const cleanUrl = window.location.pathname + (cleanQs ? '?' + cleanQs : '');
             try {
@@ -2356,6 +2569,7 @@
             };
         }
         window.addEventListener('focus', pullActiveSyncSources);
+        window.addEventListener('online', pullActiveSyncSources);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') pullActiveSyncSources();
         });
@@ -2383,6 +2597,22 @@
             }
             showToast('Returned to Full Plant Dashboard.');
         });
+
+        // Cloud Status Pill shortcut to Settings -> Cloud Sync
+        const cloudPillBtn = document.getElementById('cloudStatusPill');
+        if (cloudPillBtn) {
+            cloudPillBtn.addEventListener('click', () => {
+                if (document.body.classList.contains('billing-kiosk-mode')) {
+                    showToast('Exit Tablet Billing mode (Full Dashboard) to configure Cloud Sync.');
+                    return;
+                }
+                switchTab('settings');
+                const card = document.getElementById('cloudSyncCard');
+                if (card && card.scrollIntoView) {
+                    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+                }
+            });
+        }
 
         // Tab Switching
         document.querySelectorAll('.tab-btn, .m-nav-btn').forEach(btn => {
@@ -2699,7 +2929,7 @@
             e.preventDefault();
             const customer = document.getElementById('invCustomer').value.trim();
             const phone = document.getElementById('invPhone').value.trim();
-            const vehicleNo = document.getElementById('invVehicle').value.trim();
+            const vehicleNo = document.getElementById('invVehicle').value.trim() || '-';
             const isGst = document.getElementById('invGstToggle').checked;
             const advancePaidInput = parseFloat(document.getElementById('invAdvancePaid').value) || 0;
             const todayIso = getTodayIso();
@@ -2779,7 +3009,7 @@
             const date = document.getElementById('editInvDate').value || inv.date || getTodayIso();
             const customer = document.getElementById('editInvCustomer').value.trim();
             const phone = document.getElementById('editInvPhone').value.trim();
-            const vehicleNo = document.getElementById('editInvVehicle').value.trim();
+            const vehicleNo = document.getElementById('editInvVehicle').value.trim() || '-';
             const isGst = document.getElementById('editInvGstToggle').checked;
             const advancePaidInput = parseFloat(document.getElementById('editInvAdvancePaid').value) || 0;
 
@@ -2925,19 +3155,36 @@
             e.preventDefault();
             const rawUrl = document.getElementById('cloudSyncUrlInput').value;
             const rawRoom = document.getElementById('cloudSyncRoomInput').value;
+            const tokenEl = document.getElementById('cloudSyncTokenInput');
+            const rawToken = tokenEl ? tokenEl.value : '';
             const cleanUrl = sanitizeCloudUrl(rawUrl);
             if (!cleanUrl) {
-                showToast('Enter a valid HTTPS Firebase Realtime Database URL (e.g. https://...-rtdb.firebaseio.com).');
+                showToast('Enter a valid Cloudflare Worker URL (e.g. https://your-worker.workers.dev) or HTTPS Firebase URL.');
                 return;
             }
-            saveCloudConfig(cleanUrl, rawRoom);
+            if (!String(rawRoom || '').trim()) {
+                showToast('Enter a private Plant Sync ID (Shared Code) first.');
+                return;
+            }
+            if (window.location.protocol === 'https:' && cleanUrl.startsWith('http://')) {
+                showToast('This HTTPS page requires an HTTPS Worker URL (browsers block http:// from https://).');
+                return;
+            }
+            saveCloudConfig(cleanUrl, rawRoom, rawToken);
             const ok = await pullStateFromCloud();
             if (ok) {
                 connectCloudEvents();
                 renderSettings();
-                showToast('Cloud Sync connected! Data now syncs across all devices.');
+                const storageName =
+                    cloudStorageBackend === 'd1'
+                        ? 'Cloudflare D1'
+                        : cloudStorageBackend === 'kv'
+                            ? 'Cloudflare KV'
+                            : 'Cloud Sync';
+                showToast(`${storageName} connected! Data now syncs across all devices.`);
             } else {
-                showToast('Could not reach database URL. Check URL and Firebase read/write rules.');
+                renderSettings();
+                showToast(cloudLastError ? `Sync failed: ${cloudLastError}` : 'Could not reach Cloud Sync URL. Check URL and bindings/rules.');
             }
         });
 
@@ -2949,7 +3196,7 @@
         });
         document.getElementById('disconnectCloudSyncBtn').addEventListener('click', () => {
             disconnectCloudStream();
-            saveCloudConfig('', 'pin-enterprises-live');
+            saveCloudConfig('', 'pin-enterprises-live', '');
             renderSettings();
             showToast('Disconnected Cloud Sync.');
         });

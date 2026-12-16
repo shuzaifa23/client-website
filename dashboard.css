@@ -132,6 +132,26 @@ body {
     box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
 }
 
+.status-pill {
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s ease;
+}
+
+.status-pill:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.status-pill.local-only .pulse-dot {
+    background: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+}
+
+.status-pill.sync-error .pulse-dot {
+    background: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+}
+
 .topbar-btn {
     display: inline-flex;
     align-items: center;
@@ -686,6 +706,12 @@ body {
 .form-row-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+}
+
+.form-row-3 {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
     gap: 0.8rem;
 }
 
@@ -1937,6 +1963,7 @@ body.billing-kiosk-mode .quick-sku-chip {
     .pricing-grid,
     .sku-stock-row,
     .form-row-2,
+    .form-row-3,
     .dispatch-costs-grid {
         grid-template-columns: 1fr;
     }

@@ -1,0 +1,25 @@
+{
+  "name": "pin-plant-sync",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  // Strongly consistent Cloudflare D1 SQLite database (₹0 Free tier, never sleeps)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pin-plant-db",
+      "database_id": "cfc0e00e-0099-4d85-ae11-7c0fb0dd36f2"
+    }
+  ]
+}

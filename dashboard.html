@@ -6,6 +6,7 @@
     <title>PIN Enterprises — SSI Plant Manager</title>
     <meta name="description" content="PIN Enterprises Small-Scale Industry Plant OS — Production, Raw Materials, Labour & Khata, Sales & Billing Dashboard.">
     <meta name="theme-color" content="#103642">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
@@ -39,10 +40,10 @@
                         <i class="far fa-user"></i>
                         <span>Vignesh Sekar (Proprietor)</span>
                     </div>
-                    <div class="meta-pill status-pill" id="cloudStatusPill">
+                    <button type="button" class="meta-pill status-pill" id="cloudStatusPill" title="View or configure multi-device sync">
                         <span class="pulse-dot"></span>
                         <span id="liveSyncStatus">Live Real-Time</span>
-                    </div>
+                    </button>
                     <button type="button" class="topbar-btn billing-kiosk-btn" id="toggleBillingModeBtn" title="Switch to Counter Tablet Billing Mode">
                         <i class="fas fa-tablet-alt"></i>
                         <span class="hide-sm">Tablet Billing</span>
@@ -295,7 +296,7 @@
                             <div class="form-group">
                                 <label for="usageQty">Quantity Used</label>
                                 <div class="input-with-unit">
-                                    <input type="number" id="usageQty" min="0.1" step="0.1" placeholder="e.g. 24" required>
+                                    <input type="number" id="usageQty" min="0.01" step="any" placeholder="e.g. 24" required>
                                     <span class="unit-box" id="usageUnitLabel">Bags</span>
                                 </div>
                             </div>
@@ -636,12 +637,12 @@
                             </div>
                             <div class="form-group">
                                 <label for="invPhone">Phone Number</label>
-                                <input type="tel" id="invPhone" placeholder="e.g. 9876543210" required>
+                                <input type="tel" id="invPhone" placeholder="e.g. 9876543210">
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="invVehicle">Vehicle Number</label>
-                            <input type="text" id="invVehicle" placeholder="e.g. TN 24 AD 4812" required>
+                            <input type="text" id="invVehicle" placeholder="e.g. TN 24 AD 4812">
                         </div>
                         <div class="form-group">
                             <label>Billing Type</label>
@@ -681,7 +682,7 @@
                                     <input type="checkbox" id="invLoadingEnabled" checked>
                                     <span>Loading (₹/pc)</span>
                                 </label>
-                                <input type="number" id="invLoadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                                <input type="number" id="invLoadingRate" min="0" step="any" placeholder="e.g., 1">
                                 <div class="lu-subcard-amt">= <span id="invLoadingAmt">₹0</span></div>
                             </div>
                             <div class="lu-subcard">
@@ -689,7 +690,7 @@
                                     <input type="checkbox" id="invUnloadingEnabled" checked>
                                     <span>Unloading (₹/pc)</span>
                                 </label>
-                                <input type="number" id="invUnloadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                                <input type="number" id="invUnloadingRate" min="0" step="any" placeholder="e.g., 1">
                                 <div class="lu-subcard-amt">= <span id="invUnloadingAmt">₹0</span></div>
                             </div>
                             <div class="lu-subcard">
@@ -841,19 +842,23 @@
                 <div class="card-header-between">
                     <div>
                         <h3>Cross-Device Cloud Sync &amp; Counter Tablet Mode (₹0 Free)</h3>
-                        <p class="muted-note">Sync live across phones, shop billing tablet &amp; PC over mobile data or Wi-Fi with zero monthly cost</p>
+                        <p class="muted-note">Sync live across phones, shop billing tablet &amp; PC over mobile data or Wi-Fi with zero monthly cost — Powered by Cloudflare Worker + D1/KV (never sleeps)</p>
                     </div>
                     <span class="status-badge status-pending" id="cloudSyncBadge">Local Only</span>
                 </div>
                 <form id="cloudSyncForm" class="plant-form">
-                    <div class="form-row-2">
+                    <div class="form-row-3">
                         <div class="form-group">
-                            <label for="cloudSyncUrlInput">Free Firebase Realtime Database URL</label>
-                            <input type="url" id="cloudSyncUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com">
+                            <label for="cloudSyncUrlInput">Cloudflare Worker URL (or Firebase RTDB URL)</label>
+                            <input type="url" id="cloudSyncUrlInput" placeholder="https://your-worker.your-subdomain.workers.dev">
                         </div>
                         <div class="form-group">
-                            <label for="cloudSyncRoomInput">Plant Sync ID (Shared Code)</label>
-                            <input type="text" id="cloudSyncRoomInput" value="pin-enterprises-live" placeholder="e.g. pin-enterprises-live">
+                            <label for="cloudSyncRoomInput">Plant Sync ID (Private Shared Code)</label>
+                            <input type="text" id="cloudSyncRoomInput" value="" placeholder="Enter a private plant sync code">
+                        </div>
+                        <div class="form-group">
+                            <label for="cloudSyncTokenInput">Optional Sync Passcode (SYNC_SECRET)</label>
+                            <input type="password" id="cloudSyncTokenInput" autocomplete="off" placeholder="Leave blank unless passcode is enabled">
                         </div>
                     </div>
                     <div class="settings-actions">
@@ -872,13 +877,13 @@
                     </div>
                 </form>
                 <details class="sync-help-details">
-                    <summary>How to set up ₹0 Free Live Sync + Counter Tablet Billing (2-minute guide)</summary>
+                    <summary>How to set up ₹0 Free Cloudflare Worker + D1 Live Sync (Never Sleeps • 2-minute guide)</summary>
                     <ol class="sync-help-steps">
-                        <li><strong>Zero software cost (₹0/month):</strong> On your live website (<code>pinenterprises.live</code>), use Google Firebase Realtime Database <strong>Spark (Free) Plan</strong> (1 GB storage, 100 live connections, never sleeps). No server or monthly fees needed.</li>
-                        <li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> &rarr; <strong>Create project</strong> &rarr; <strong>Build &rarr; Realtime Database &rarr; Create Database</strong> &rarr; Start in test mode (or allow read/write on <code>/plants</code>).</li>
-                        <li>Copy the database URL (example: <code>https://pin-plant-default-rtdb.firebaseio.com</code>), paste it above, and click <strong>Connect &amp; Sync Now</strong>.</li>
-                        <li>Click <strong>Copy Phone / Owner Sync Link</strong> and open it once on Vicky Anna's phone so both phones sync live.</li>
-                        <li>For the shop counter tablet: click <strong>Copy Counter Tablet Billing Link</strong>, open it on the shop tablet, and tap <strong>Add to Home Screen</strong> — it opens in Billing-Only POS Mode!</li>
+                        <li><strong>Zero monthly cost (₹0/month) &amp; no sleep:</strong> Deploy the included <code>cloudflare-worker/</code> API to Cloudflare Workers Free plan backed by a Cloudflare <strong>D1 SQL Database</strong> (<code>DB</code>) or <strong>KV Namespace</strong> (<code>PLANT_KV</code>).</li>
+                        <li>In <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>, create a D1 database (<code>pin-plant-db</code>), create a Worker pasting <code>cloudflare-worker/src/index.js</code>, and add Binding <strong>D1 Database → Variable name: <code>DB</code></strong> (or run <code>npx wrangler deploy</code> from <code>cloudflare-worker/</code>).</li>
+                        <li>Copy your Worker URL (example: <code>https://pin-plant-sync.yourname.workers.dev</code>), paste it above, and click <strong>Connect &amp; Sync Now</strong>.</li>
+                        <li>Click <strong>Copy Phone / Owner Sync Link</strong> and open it once on Vicky Anna's phone so both phones stay synced over 4G/Wi-Fi.</li>
+                        <li>For the shop counter tablet: click <strong>Copy Counter Tablet Billing Link</strong>, open it on the shop tablet, and tap <strong>Add to Home Screen</strong> — it opens directly in Billing-Only POS Mode. <em>(Firebase Realtime Database URLs also still work here if preferred.)</em></li>
                     </ol>
                 </details>
             </div>
@@ -926,7 +931,7 @@
                 <div class="form-row-2">
                     <div class="form-group">
                         <label for="inwardQty">Quantity Received</label>
-                        <input type="number" id="inwardQty" min="0.1" step="0.1" placeholder="e.g. 100" required>
+                        <input type="number" id="inwardQty" min="0.01" step="any" placeholder="e.g. 100" required>
                     </div>
                     <div class="form-group">
                         <label for="inwardPrice">Price (₹)</label>
@@ -991,7 +996,7 @@
                 <p class="muted-note">Recording cash advance for <strong id="advWorkerNameLabel"></strong></p>
                 <div class="form-group">
                     <label for="advAmount">Cash Advance Amount (₹)</label>
-                    <input type="number" id="advAmount" min="10" step="10" placeholder="e.g. 200" required>
+                    <input type="number" id="advAmount" min="1" step="1" placeholder="e.g. 200" required>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-outline" data-close="advanceModal">Cancel</button>
@@ -1017,11 +1022,11 @@
                 <div class="form-row-2">
                     <div class="form-group">
                         <label for="editStockWage">Wage Rate (₹/pc)</label>
-                        <input type="number" id="editStockWage" min="0" step="0.10" required>
+                        <input type="number" id="editStockWage" min="0" step="any" required>
                     </div>
                     <div class="form-group">
                         <label for="editStockPrice">Sale Price (₹/pc)</label>
-                        <input type="number" id="editStockPrice" min="0" step="0.10" required>
+                        <input type="number" id="editStockPrice" min="0" step="any" required>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -1091,7 +1096,7 @@
                     </div>
                     <div class="form-group">
                         <label for="editInvVehicle">Vehicle Number</label>
-                        <input type="text" id="editInvVehicle" placeholder="e.g. TN 24 AD 4812" required>
+                        <input type="text" id="editInvVehicle" placeholder="e.g. TN 24 AD 4812">
                     </div>
                 </div>
                 <div class="form-row-2">
@@ -1101,7 +1106,7 @@
                     </div>
                     <div class="form-group">
                         <label for="editInvPhone">Phone Number</label>
-                        <input type="tel" id="editInvPhone" placeholder="e.g. 9876543210" required>
+                        <input type="tel" id="editInvPhone" placeholder="e.g. 9876543210">
                     </div>
                 </div>
                 <div class="form-group">
@@ -1142,7 +1147,7 @@
                             <input type="checkbox" id="editInvLoadingEnabled" checked>
                             <span>Loading (₹/pc)</span>
                         </label>
-                        <input type="number" id="editInvLoadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                        <input type="number" id="editInvLoadingRate" min="0" step="any" placeholder="e.g., 1">
                         <div class="lu-subcard-amt">= <span id="editInvLoadingAmt">₹0</span></div>
                     </div>
                     <div class="lu-subcard">
@@ -1150,7 +1155,7 @@
                             <input type="checkbox" id="editInvUnloadingEnabled" checked>
                             <span>Unloading (₹/pc)</span>
                         </label>
-                        <input type="number" id="editInvUnloadingRate" min="0" step="0.05" placeholder="e.g., 1">
+                        <input type="number" id="editInvUnloadingRate" min="0" step="any" placeholder="e.g., 1">
                         <div class="lu-subcard-amt">= <span id="editInvUnloadingAmt">₹0</span></div>
                     </div>
                     <div class="lu-subcard">
