@@ -122,6 +122,7 @@
     let ledgerDateFrom = '';
     let ledgerDateTo = '';
     let expenseCategoryFilter = 'All';
+    let expensePaidByFilter = 'All';
     let serverSyncAvailable = null; // null = unknown, true = active, false = static host
     let pendingServerPush = false;
     let isPushingToServer = false;
@@ -1360,6 +1361,7 @@
     function renderExpenses() {
         const expenses = state.expenses || [];
         const todayIso = getTodayIso();
+        const currentYm = todayIso.slice(0, 7);
         const todayTotal = expenses.filter(e => e.date === todayIso).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
         const grandTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
@@ -1368,49 +1370,129 @@
         if (todayEl) todayEl.textContent = fmtCurrency(todayTotal);
         if (grandEl) grandEl.textContent = fmtCurrency(grandTotal);
 
-        const filtered = expenses.filter(e => expenseCategoryFilter === 'All' || e.category === expenseCategoryFilter);
-        const tbody = document.getElementById('expensesLogBody');
-        if (!tbody) return;
+        // Current month Vijay vs Vignesh split
+        const thisMonthExp = expenses.filter(e => (e.date || '').slice(0, 7) === currentYm);
+        const thisMonthVijay = thisMonthExp.filter(e => e.paidBy === 'Vijay').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const thisMonthVignesh = thisMonthExp.filter(e => e.paidBy === 'Vignesh').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const thisMonthTotal = thisMonthExp.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
-        if (filtered.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:1.5rem;">${expenses.length === 0 ? 'No petty cash or plant expenses recorded yet. Click "+ Add Expense" above.' : 'No expenses found in this category.'}</td></tr>`;
-            return;
+        const splitLbl = document.getElementById('expenseMonthSplitLabel');
+        const vijayEl = document.getElementById('expenseThisMonthVijay');
+        const vigneshEl = document.getElementById('expenseThisMonthVignesh');
+        const monthTotEl = document.getElementById('expenseThisMonthTotal');
+        if (splitLbl) splitLbl.textContent = fmtMonthDisplay(currentYm);
+        if (vijayEl) vijayEl.textContent = fmtCurrency(thisMonthVijay);
+        if (vigneshEl) vigneshEl.textContent = fmtCurrency(thisMonthVignesh);
+        if (monthTotEl) monthTotEl.textContent = fmtCurrency(thisMonthTotal);
+
+        const filtered = expenses.filter(e => {
+            const matchesCat = expenseCategoryFilter === 'All' || e.category === expenseCategoryFilter;
+            const matchesBy = expensePaidByFilter === 'All' || (e.paidBy || '') === expensePaidByFilter;
+            return matchesCat && matchesBy;
+        });
+        const tbody = document.getElementById('expensesLogBody');
+        if (tbody) {
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:1.5rem;">${expenses.length === 0 ? 'No petty cash or plant expenses recorded yet. Click "+ Add Expense" above.' : 'No matching expenses found.'}</td></tr>`;
+            } else {
+                tbody.innerHTML = filtered.map(exp => {
+                    const who = exp.paidBy || 'Unassigned';
+                    const whoCls = who === 'Vijay' ? 'cost-badge-vijay' : (who === 'Vignesh' ? 'cost-badge-vignesh' : '');
+                    return `
+                        <tr>
+                            <td><span class="date-chip">${esc(fmtDateDisplay(exp.date))}</span></td>
+                            <td><span class="cost-badge ${whoCls}">${esc(who)}</span></td>
+                            <td><span class="status-badge status-partial">${esc(exp.category)}</span></td>
+                            <td><strong>${esc(exp.note)}</strong></td>
+                            <td><strong>${fmtCurrency(exp.amount)}</strong></td>
+                            <td>
+                                <div class="table-actions">
+                                    <button type="button" class="btn-table-edit" data-edit-exp="${esc(exp.id)}">
+                                        <i class="fas fa-pen"></i> Edit
+                                    </button>
+                                    <button type="button" class="btn-table-delete" data-del-exp="${esc(exp.id)}" title="Delete expense">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tbody.querySelectorAll('[data-edit-exp]').forEach(btn => {
+                    btn.addEventListener('click', () => openExpenseModal(btn.dataset.editExp));
+                });
+                tbody.querySelectorAll('[data-del-exp]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const expId = btn.dataset.delExp;
+                        const exp = (state.expenses || []).find(item => String(item.id) === String(expId));
+                        if (!exp) return;
+                        if (!confirm(`Delete "${exp.note}" (${fmtCurrency(exp.amount)})?`)) return;
+                        state.expenses = state.expenses.filter(item => String(item.id) !== String(expId));
+                        saveState();
+                        renderAll();
+                        showToast('Deleted expense entry.');
+                    });
+                });
+            }
         }
 
-        tbody.innerHTML = filtered.map(exp => `
-            <tr>
-                <td><span class="date-chip">${esc(fmtDateDisplay(exp.date))}</span></td>
-                <td><span class="status-badge status-partial">${esc(exp.category)}</span></td>
-                <td><strong>${esc(exp.note)}</strong></td>
-                <td><strong>${fmtCurrency(exp.amount)}</strong></td>
-                <td>
-                    <div class="table-actions">
-                        <button type="button" class="btn-table-edit" data-edit-exp="${esc(exp.id)}">
-                            <i class="fas fa-pen"></i> Edit
-                        </button>
-                        <button type="button" class="btn-table-delete" data-del-exp="${esc(exp.id)}" title="Delete expense">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `).join('');
+        // Month-End Expense Tally (Vijay vs Vignesh)
+        const monthMap = {};
+        const ensureMonth = ym => {
+            if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return null;
+            if (!monthMap[ym]) {
+                monthMap[ym] = { monthKey: ym, vijay: 0, vignesh: 0, total: 0, count: 0 };
+            }
+            return monthMap[ym];
+        };
+        ensureMonth(currentYm);
+        expenses.forEach(exp => {
+            const bucket = ensureMonth((exp.date || '').slice(0, 7));
+            if (!bucket) return;
+            const amt = Number(exp.amount) || 0;
+            if (exp.paidBy === 'Vijay') bucket.vijay += amt;
+            else if (exp.paidBy === 'Vignesh') bucket.vignesh += amt;
+            bucket.total += amt;
+            bucket.count += 1;
+        });
 
-        tbody.querySelectorAll('[data-edit-exp]').forEach(btn => {
-            btn.addEventListener('click', () => openExpenseModal(btn.dataset.editExp));
-        });
-        tbody.querySelectorAll('[data-del-exp]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const expId = btn.dataset.delExp;
-                const exp = (state.expenses || []).find(item => String(item.id) === String(expId));
-                if (!exp) return;
-                if (!confirm(`Delete "${exp.note}" (${fmtCurrency(exp.amount)})?`)) return;
-                state.expenses = state.expenses.filter(item => String(item.id) !== String(expId));
-                saveState();
-                renderAll();
-                showToast('Deleted expense entry.');
-            });
-        });
+        const monthRows = Object.values(monthMap).sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+        const mBody = document.getElementById('expenseMonthlyTallyBody');
+        const mFoot = document.getElementById('expenseMonthlyTallyFoot');
+        if (mBody && mFoot) {
+            let sumVijay = 0;
+            let sumVignesh = 0;
+            let sumTotal = 0;
+            mBody.innerHTML = monthRows.map(r => {
+                sumVijay += r.vijay;
+                sumVignesh += r.vignesh;
+                sumTotal += r.total;
+                const isCurrent = r.monthKey === currentYm;
+                return `
+                    <tr>
+                        <td>
+                            <strong>${esc(fmtMonthDisplay(r.monthKey))}</strong>
+                            ${isCurrent ? `<span class="status-badge status-paid" style="margin-left:0.35rem;">Current</span>` : ''}
+                        </td>
+                        <td><span class="cost-badge cost-badge-vijay">${fmtCurrency(r.vijay)}</span></td>
+                        <td><span class="cost-badge cost-badge-vignesh">${fmtCurrency(r.vignesh)}</span></td>
+                        <td><strong>${fmtCurrency(r.total)}</strong></td>
+                        <td class="muted-note">${r.count} entr${r.count === 1 ? 'y' : 'ies'}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            mFoot.innerHTML = `
+                <tr>
+                    <td>All Months Total</td>
+                    <td>${fmtCurrency(sumVijay)}</td>
+                    <td>${fmtCurrency(sumVignesh)}</td>
+                    <td>${fmtCurrency(sumTotal)}</td>
+                    <td>${monthRows.length} month${monthRows.length === 1 ? '' : 's'}</td>
+                </tr>
+            `;
+        }
     }
 
     function openExpenseModal(expenseId) {
@@ -1418,6 +1500,13 @@
         document.getElementById('expenseEditId').value = exp ? exp.id : '';
         document.getElementById('expenseModalTitle').textContent = exp ? 'Edit Plant / Petty Expense' : 'Add Plant / Petty Expense';
         document.getElementById('expenseSubmitBtn').textContent = exp ? 'Save Changes' : 'Save Expense';
+        const paidBy = exp && exp.paidBy === 'Vignesh' ? 'Vignesh' : 'Vijay';
+        document.querySelectorAll('input[name="expensePaidBy"]').forEach(radio => {
+            const matched = radio.value === paidBy;
+            radio.checked = matched;
+            const pill = radio.closest('.radio-pill');
+            if (pill) pill.classList.toggle('active', matched);
+        });
         document.getElementById('expenseDate').value = exp ? exp.date : getTodayIso();
         document.getElementById('expenseCategory').value = exp ? exp.category : 'Diesel / Fuel';
         document.getElementById('expenseAmount').value = exp ? exp.amount : '';
@@ -2320,8 +2409,8 @@
             });
         });
 
-        // Production Shift Pill styling + Live wage calculation
-        document.querySelectorAll('input[name="prodShift"], input[name="editProdShift"]').forEach(radio => {
+        // Production & Expense Radio Pill styling + Live wage calculation
+        document.querySelectorAll('input[name="prodShift"], input[name="editProdShift"], input[name="expensePaidBy"]').forEach(radio => {
             radio.addEventListener('change', () => {
                 const group = radio.closest('.radio-pill-group');
                 if (group) group.querySelectorAll('.radio-pill').forEach(p => p.classList.remove('active'));
@@ -2751,10 +2840,20 @@
                 renderExpenses();
             });
         });
+        document.querySelectorAll('#expensePaidByTabs .filter-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#expensePaidByTabs .filter-pill').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                expensePaidByFilter = btn.dataset.expBy;
+                renderExpenses();
+            });
+        });
         document.getElementById('expenseForm').addEventListener('submit', e => {
             e.preventDefault();
             if (!Array.isArray(state.expenses)) state.expenses = [];
             const editId = document.getElementById('expenseEditId').value;
+            const paidByRadio = document.querySelector('input[name="expensePaidBy"]:checked');
+            const paidBy = paidByRadio ? paidByRadio.value : 'Vijay';
             const date = document.getElementById('expenseDate').value || getTodayIso();
             const category = document.getElementById('expenseCategory').value;
             const amount = parseInt(document.getElementById('expenseAmount').value, 10);
@@ -2768,21 +2867,23 @@
             if (editId) {
                 const existing = state.expenses.find(item => String(item.id) === String(editId));
                 if (existing) {
+                    existing.paidBy = paidBy;
                     existing.date = date;
                     existing.category = category;
                     existing.amount = amount;
                     existing.note = note;
-                    showToast(`Updated expense: ${note} (${fmtCurrency(amount)})`);
+                    showToast(`Updated ${paidBy}'s expense: ${note} (${fmtCurrency(amount)})`);
                 }
             } else {
                 state.expenses.unshift({
                     id: 'exp' + Date.now(),
+                    paidBy,
                     date,
                     category,
                     note,
                     amount
                 });
-                showToast(`Logged ${category} expense of ${fmtCurrency(amount)}.`);
+                showToast(`Logged ${category} expense of ${fmtCurrency(amount)} (${paidBy}).`);
             }
 
             saveState();

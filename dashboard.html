@@ -517,9 +517,22 @@
                         <button type="button" class="filter-pill" data-exp-cat="Tea & Snacks">Tea &amp; Snacks</button>
                         <button type="button" class="filter-pill" data-exp-cat="Transport / Other">Transport / Other</button>
                     </div>
+                    <div class="filter-pills" id="expensePaidByTabs">
+                        <button type="button" class="filter-pill active" data-exp-by="All">All Members</button>
+                        <button type="button" class="filter-pill" data-exp-by="Vijay">Vijay</button>
+                        <button type="button" class="filter-pill" data-exp-by="Vignesh">Vignesh</button>
+                    </div>
                     <div class="expense-summary-pills">
                         <span class="stat-pill">Today: <strong id="expenseTodayTotal">₹0</strong></span>
                         <span class="stat-pill">Total Logged: <strong id="expenseGrandTotal">₹0</strong></span>
+                    </div>
+                </div>
+                <div class="expense-month-split-bar">
+                    <span class="split-bar-title"><strong id="expenseMonthSplitLabel">Dec 2026</strong> Expense Split:</span>
+                    <div class="expense-summary-pills">
+                        <span class="cost-badge cost-badge-vijay">Vijay: <strong id="expenseThisMonthVijay">₹0</strong></span>
+                        <span class="cost-badge cost-badge-vignesh">Vignesh: <strong id="expenseThisMonthVignesh">₹0</strong></span>
+                        <span class="cost-badge cost-badge-total">Month Total: <strong id="expenseThisMonthTotal">₹0</strong></span>
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -527,6 +540,7 @@
                         <thead>
                             <tr>
                                 <th>Date</th>
+                                <th>Paid By</th>
                                 <th>Category</th>
                                 <th>Description / Note</th>
                                 <th>Amount</th>
@@ -537,6 +551,28 @@
                             <!-- Rendered by JS -->
                         </tbody>
                     </table>
+                </div>
+                <div class="expense-monthly-tally-wrap">
+                    <h4>Month-End Expense Tally (Vijay vs Vignesh)</h4>
+                    <div class="table-responsive">
+                        <table class="plant-table">
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th>Vijay Spent</th>
+                                    <th>Vignesh Spent</th>
+                                    <th>Total Month Expenses</th>
+                                    <th>Entries</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expenseMonthlyTallyBody">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                            <tfoot id="expenseMonthlyTallyFoot">
+                                <!-- Rendered by JS -->
+                            </tfoot>
+                        </table>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1167,6 +1203,19 @@
             </div>
             <form id="expenseForm" class="plant-form">
                 <input type="hidden" id="expenseEditId">
+                <div class="form-group">
+                    <label>Paid By *</label>
+                    <div class="radio-pill-group equal-2">
+                        <label class="radio-pill active">
+                            <input type="radio" name="expensePaidBy" value="Vijay" checked>
+                            <span><i class="fas fa-user"></i> Vijay</span>
+                        </label>
+                        <label class="radio-pill">
+                            <input type="radio" name="expensePaidBy" value="Vignesh">
+                            <span><i class="fas fa-user"></i> Vignesh</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="form-group">
                     <label for="expenseDate">Date *</label>
                     <input type="date" id="expenseDate" required>

@@ -1366,6 +1366,55 @@ input:checked + .slider:before {
     flex-wrap: wrap;
 }
 
+.radio-pill-group.equal-2 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.expense-month-split-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.9rem;
+}
+
+.split-bar-title {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+.cost-badge-vijay {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+    font-weight: 600;
+}
+
+.cost-badge-vignesh {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fde68a;
+    font-weight: 600;
+}
+
+.expense-monthly-tally-wrap {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.expense-monthly-tally-wrap h4 {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.65rem;
+}
+
 .worker-name-cell {
     display: flex;
     align-items: center;
